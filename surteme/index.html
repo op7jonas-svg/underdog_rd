@@ -578,6 +578,9 @@
         <select id="s-cot-estado"><option value="">Todas</option><option value="pendiente">Pendientes</option><option value="aceptada">Aceptadas</option><option value="rechazada">Rechazadas</option></select>
       </div>
       <div class="list" id="l-cot"></div>
+      <h3 class="sub-title" style="margin-top:26px"><span>Cotizaciones de vendedores</span></h3>
+      <p class="hint" style="margin:-4px 0 10px">Las que hacen otras personas desde el cotizador. Se ven aquí; no se mezclan con tus ventas.</p>
+      <div class="list" id="l-cot-ext"></div>
     </section>
 
     <!-- Facturas -->
@@ -1235,6 +1238,12 @@
   </div>
 </dialog>
 
+<!-- Ventana: cotización hecha por un vendedor (app aparte) -->
+<dialog id="d-cot-ext">
+  <div class="dlg-head"><h3 id="ce-title">Cotización del vendedor</h3><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="dlg-body" id="ce-body"></div>
+</dialog>
+
 <!-- Ventana: datos de la empresa -->
 <dialog id="d-empresa">
   <div class="dlg-head"><h3>Datos de mi empresa</h3><button class="x" data-close aria-label="Cerrar">×</button></div>
@@ -1571,6 +1580,7 @@
     // Los avisos de borrador se pintan al abrir la pestaña, aunque los datos todavía no hayan cargado
     if (tab === 'ventas') setTimeout(aplicarBorradorVenta, 0);
     if (tab === 'cotiz' || tab === 'facturas') setTimeout(pintarBorradoresDoc, 0);
+    if (tab === 'cotiz') setTimeout(cargarCotExt, 0);
     try { localStorage.setItem('surteme_tab', tab); } catch (e) {}
   }
 
@@ -4501,6 +4511,34 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     }).join('');
     $$('[data-doc]', el).forEach(r => r.addEventListener('click', () => openView(r.dataset.doc)));
     pintarBorradoresDoc();
+  }
+
+  // ---------- Cotizaciones de vendedores (app aparte del cotizador) ----------
+  let cotExt = [];
+  async function cargarCotExt() {
+    const el = $('#l-cot-ext'); if (!el) return;
+    const r = await sb.from('cotizaciones_ext').select('*').order('creado', { ascending: false }).limit(100);
+    if (r.error) { el.innerHTML = '<div class="empty">No se pudieron cargar las cotizaciones de vendedores.</div>'; return; }
+    cotExt = r.data || [];
+    if (!cotExt.length) { el.innerHTML = '<div class="empty">Todavía no hay cotizaciones de vendedores.</div>'; return; }
+    el.innerHTML = cotExt.map(c => {
+      const n = (c.items || []).reduce((s, x) => s + (Number(x.cantidad) || 0), 0);
+      const f = fdate(String(c.fecha || c.creado || '').slice(0, 10));
+      return `<button class="row" data-cotext="${c.id}"><div class="main"><div class="title">${esc(c.cliente_nombre || 'Sin cliente')}</div>
+        <div class="sub">${esc([f, c.vendedor || 'Vendedor', n + (n === 1 ? ' artículo' : ' artículos')].join(' · '))}</div></div>
+        <div class="amount">${montoHtml(Number(c.total))}</div></button>`;
+    }).join('');
+    $$('[data-cotext]', el).forEach(b => b.addEventListener('click', () => abrirCotExt(b.dataset.cotext)));
+  }
+  function abrirCotExt(id) {
+    const c = cotExt.find(x => x.id === id); if (!c) return;
+    $('#ce-title').textContent = 'Cotización · ' + (c.cliente_nombre || 'Sin cliente');
+    const f = fdate(String(c.fecha || c.creado || '').slice(0, 10));
+    $('#ce-body').innerHTML = `<p class="hint" style="margin:0 0 10px">${esc([c.vendedor, f, c.cliente_telefono].filter(Boolean).join(' · '))}</p>
+      ${(c.items || []).map(i => `<div class="row" style="cursor:default"><div class="main"><div class="title">${esc(i.nombre)}</div><div class="sub">${esc([i.nivel, i.cantidad + ' × ' + rdTexto(i.precio)].join(' · '))}</div></div><div class="amount">${montoHtml(Number(i.total))}</div></div>`).join('')}
+      <div class="doc-sums" style="margin-top:12px"><div class="t"><span>Total</span><span>${montoHtml(Number(c.total))}</span></div></div>
+      ${c.notas ? `<p class="hint" style="margin-top:10px">${esc(c.notas)}</p>` : ''}`;
+    $('#d-cot-ext').showModal();
   }
 
   // Número siguiente: 001-2026, 002-2026…
