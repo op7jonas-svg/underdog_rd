@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizador · Súrteme</title>
+<link rel="icon" href="../surteme/icono-32.png">
+<link rel="apple-touch-icon" href="../surteme/icono-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FFFFFF; --surface:#fff; --surface-2:#F5F6FA; --text:#14215E; --muted:#5B6483;
+    --line:#E7E9F1; --accent:#2442D6; --accent-hover:#1B34AE; --accent-soft:#E6E9FB; --accent-text:#1B34AE;
+    --ok:#2b8a3e; --ok-soft:#e3f4e6; --warn:#a15c00; --warn-soft:#fff1d6; --bad:#c92a2a; --sol:#FFC72C;
+    --shadow:0 1px 2px rgba(20,33,94,.06), 0 6px 20px rgba(20,33,94,.07);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Manrope,system-ui,-apple-system,sans-serif;font-size:16px;-webkit-font-smoothing:antialiased}
+  button,input,select,textarea{font-family:inherit;font-size:1rem}
+  header.top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:5}
+  header img{height:38px;width:auto}
+  header .quien{font-size:.78rem;color:var(--muted);font-weight:700;margin-left:auto;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:44px}
+  .btn.small{padding:7px 10px;min-height:36px;font-size:.84rem}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:disabled{opacity:.55;cursor:default}
+  .wrap{padding:14px;max-width:760px;margin:0 auto}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+  .field{display:block;margin-bottom:10px}
+  .field span{display:block;font-size:.82rem;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;color:var(--text);min-height:44px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:520px){.grid{grid-template-columns:1fr}}
+  .tabs{display:flex;gap:6px;background:var(--surface-2);border-radius:12px;padding:4px;margin-bottom:12px}
+  .tabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px;font-weight:800;color:var(--muted);cursor:pointer}
+  .tabs button[aria-selected="true"]{background:#fff;color:var(--accent-text);box-shadow:var(--shadow)}
+  .search{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:10px;min-height:46px}
+  .prod{display:block;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:#fff}
+  .prod .p-main{min-width:0}
+  .prod .p-name{font-weight:700;font-size:.92rem;line-height:1.2;overflow-wrap:anywhere}
+  .prod .p-sub{font-size:.74rem;color:var(--muted);margin-top:2px}
+  .prod .p-bottom{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .prod select{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:7px 8px;background:#fff;font-size:.78rem;font-weight:700;color:var(--text)}
+  .prod .p-price{font-weight:800;font-size:.88rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .prod .p-add{width:40px;height:40px;border-radius:10px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-text);font-size:1.3rem;font-weight:800;line-height:1;cursor:pointer;flex:none}
+  .ok{color:var(--ok);font-weight:800}
+  .agotado{color:var(--bad);font-weight:800}
+  .empty{text-align:center;color:var(--muted);padding:24px;font-size:.9rem}
+  #barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 -6px 20px rgba(20,33,94,.08);z-index:6}
+  #barra[hidden]{display:none}
+  #barra .txt{flex:1;font-weight:800;font-size:.92rem}
+  body.con-barra{padding-bottom:80px}
+  dialog{border:0;border-radius:18px;padding:0;width:min(600px,calc(100vw - 20px));max-height:90vh;box-shadow:0 20px 60px rgba(20,33,94,.25)}
+  dialog::backdrop{background:rgba(20,33,94,.45)}
+  .dlg-head{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .dlg-head h3{margin:0;font-size:1.05rem}
+  .dlg-head .x{margin-left:auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:1.2rem;cursor:pointer}
+  .dlg-body{padding:14px 16px 18px;overflow:auto;max-height:calc(90vh - 60px)}
+  .linea{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:9px 0}
+  .linea.cart{display:block}
+  .linea.cart .l-top{display:flex;align-items:flex-start;gap:8px}
+  .linea.cart .l-main{flex:1;min-width:0}
+  .linea.cart .l-bottom{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .linea.cart .l-total{margin-left:auto}
+  .linea .l-main{flex:1;min-width:0}
+  .linea .l-name{font-weight:700;font-size:.88rem}
+  .linea .l-sub{font-size:.74rem;color:var(--muted)}
+  .linea .l-total{font-weight:800;font-size:.88rem;white-space:nowrap}
+  .qty{display:flex;align-items:center;gap:4px}
+  .qty button{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:800;cursor:pointer}
+  .qty span{min-width:24px;text-align:center;font-weight:800;font-size:.86rem}
+  .del{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--bad);font-weight:800;cursor:pointer}
+  .total{display:flex;justify-content:space-between;font-size:1.15rem;font-weight:800;margin:14px 0}
+  .cot{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:8px;background:#fff;cursor:pointer}
+  .cot .c-main{flex:1;min-width:0}
+  .cot .c-t{font-weight:700;font-size:.92rem}
+  .cot .c-s{font-size:.74rem;color:var(--muted);margin-top:2px}
+  .cot .c-a{font-weight:800;font-size:.92rem;white-space:nowrap}
+  .msg{padding:10px 12px;border-radius:10px;font-size:.86rem;font-weight:600;margin-bottom:10px}
+  .msg.error{background:#fde4e4;color:var(--bad)}
+  #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#14215E;color:#fff;padding:10px 14px;border-radius:10px;font-size:.85rem;font-weight:700;max-width:90vw;z-index:20;box-shadow:var(--shadow)}
+  #toast.error{background:var(--bad)}
+  .hint{font-size:.78rem;color:var(--muted);line-height:1.4}
+  .brandline{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  .brandline img{height:54px}
+  .brandline .t{font-weight:800;font-size:1.05rem;line-height:1.1}
+  .brandline .s{font-size:.74rem;color:var(--muted);font-weight:700}
+  @media print{header,.tabs,#barra,.btn,.x{display:none!important}body{background:#fff}dialog{position:static;box-shadow:none;width:100%;max-height:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="../surteme/logo.svg" alt="Súrteme">
+  <span class="quien" id="quien"></span>
+  <button class="btn small" id="salir" hidden>Salir</button>
+</header>
+
+<main id="v-login" class="wrap" hidden>
+  <div class="card" style="max-width:420px;margin:40px auto">
+    <div class="brandline"><img src="../surteme/isotipo.svg" alt=""><div><div class="t">Cotizador</div><div class="s">Súrteme · Suministros y desechables</div></div></div>
+    <form id="f-login">
+      <label class="field"><span>Correo</span><input name="email" type="email" autocomplete="username" required></label>
+      <label class="field"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required></label>
+      <div class="msg error" id="login-msg" hidden></div>
+      <button class="btn primary" style="width:100%" id="b-login">Entrar</button>
+    </form>
+    <p class="hint" style="margin-top:14px">Esta pantalla es solo para cotizar. No muestra costos, ganancias ni cantidades de inventario.</p>
+  </div>
+</main>
+
+<main id="v-app" class="wrap" hidden>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="cat" aria-selected="true">Catálogo</button>
+    <button role="tab" data-tab="mis" aria-selected="false">Mis cotizaciones</button>
+  </div>
+
+  <section id="t-cat">
+    <input class="search" id="buscar" type="search" placeholder="Buscar producto…" autocomplete="off">
+    <div id="lista"></div>
+  </section>
+
+  <section id="t-mis" hidden>
+    <div id="lista-cot"></div>
+  </section>
+</main>
+
+<div id="barra" hidden>
+  <span class="txt" id="barra-txt"></span>
+  <button class="btn primary" id="ver">Ver cotización</button>
+</div>
+
+<dialog id="d-cart">
+  <div class="dlg-head"><h3>Nueva cotización</h3><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="dlg-body">
+    <div id="cart-lines"></div>
+    <div class="grid" style="margin-top:12px">
+      <label class="field"><span>Cliente *</span><input id="cli-nombre" autocomplete="off"></label>
+      <label class="field"><span>Teléfono</span><input id="cli-tel" inputmode="tel" autocomplete="off"></label>
+      <label class="field" style="grid-column:1/-1"><span>Notas (opcional)</span><textarea id="notas" rows="2"></textarea></label>
+    </div>
+    <div class="total"><span>Total</span><span id="cart-total">RD$ 0.00</span></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" id="seguir" style="flex:1">Seguir viendo</button>
+      <button class="btn primary" id="guardar" style="flex:1">Guardar</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="d-cot">
+  <div class="dlg-head"><h3 id="cot-title">Cotización</h3><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="dlg-body">
+    <div id="cot-body"></div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn" id="cot-print" style="flex:1">Imprimir</button>
+      <button class="btn primary" id="cot-wa" style="flex:1">WhatsApp</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script src="../surteme/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rd = n => 'RD$ ' + (Number(n) || 0).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const round2 = n => Math.round(Number((n * 100).toPrecision(12))) / 100;
+  const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const fechaTxt = f => {
+    if (!f) return '';
+    const d = new Date(String(f).slice(0, 10) + 'T12:00:00');
+    return isNaN(d) ? String(f) : d.toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  let toastT = 0;
+  function toast(txt, malo) {
+    const t = $('#toast');
+    t.textContent = txt; t.className = malo ? 'error' : ''; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, malo ? 7000 : 3000);
+  }
+
+  const cfg = window.SURTEME_CONFIG || {};
+  if (!cfg.url || !cfg.key || !window.supabase) {
+    document.body.innerHTML = '<div class="wrap"><div class="card">No se pudo cargar la conexión. Revisa el internet y vuelve a abrir la página.</div></div>';
+    return;
+  }
+  const sb = window.supabase.createClient(cfg.url, cfg.key);
+
+  let perfil = null, catalogo = [], carrito = [], cots = [], cotAbierta = null;
+
+  // ---------- Entrar ----------
+  $('#f-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), btn = $('#b-login'), msg = $('#login-msg');
+    btn.disabled = true; btn.textContent = 'Entrando…'; msg.hidden = true;
+    const { error } = await sb.auth.signInWithPassword({ email: f.get('email').trim(), password: f.get('password') });
+    btn.disabled = false; btn.textContent = 'Entrar';
+    if (error) { msg.textContent = /invalid login/i.test(error.message) ? 'Correo o contraseña incorrectos.' : error.message; msg.hidden = false; }
+  });
+  $('#salir').addEventListener('click', () => sb.auth.signOut({ scope: 'local' }));
+
+  sb.auth.onAuthStateChange((_ev, session) => {
+    if (!session) {
+      perfil = null; catalogo = []; carrito = []; cots = [];
+      $('#v-app').hidden = true; $('#v-login').hidden = false; $('#salir').hidden = true; $('#quien').textContent = '';
+      $('#barra').hidden = true; document.body.classList.remove('con-barra');
+      return;
+    }
+    entrar(session.user);
+  });
+
+  async function entrar(user) {
+    const { data, error } = await sb.from('perfiles').select('nombre,rol').eq('user_id', user.id).maybeSingle();
+    if (error || !data) {
+      await sb.auth.signOut({ scope: 'local' });
+      const msg = $('#login-msg');
+      msg.textContent = 'Tu usuario no está autorizado para cotizar. Pídele a Jonás que te agregue.';
+      msg.hidden = false;
+      return;
+    }
+    perfil = data;
+    $('#quien').textContent = data.nombre || user.email || '';
+    $('#salir').hidden = false;
+    $('#v-login').hidden = true; $('#v-app').hidden = false;
+    await cargarCatalogo();
+    await cargarCots();
+  }
+
+  // ---------- Catálogo ----------
+  async function cargarCatalogo() {
+    const { data, error } = await sb.from('catalogo').select('*').order('nombre');
+    if (error) { $('#lista').innerHTML = '<div class="empty">No se pudo cargar el catálogo: ' + esc(error.message) + '</div>'; return; }
+    catalogo = data || [];
+    pintarCatalogo();
+  }
+  // Niveles de venta con su precio. Si falta el precio de un nivel, se deduce del empaque.
+  function nivelesDe(c) {
+    const e = String(c.empaque || 'unidad').toLowerCase();
+    const paq = Number(c.paquetes) || 0, uni = Number(c.unidades) || 0;
+    const base = Number(c.precio) || 0;
+    const factorEmp = (e === 'fardo' || e === 'caja') ? (paq || 1) * (uni || 1) : (e === 'paquete' ? (uni || 1) : 1);
+    const out = [];
+    if (base > 0) out.push({ k: 'empaque', nombre: e, factor: factorEmp, precio: base });
+    if (paq > 0 && Number(c.precio_paquete) > 0) out.push({ k: 'paquete', nombre: 'paquete', factor: uni || 1, precio: Number(c.precio_paquete) });
+    if (uni > 0 && Number(c.precio_unidad) > 0) out.push({ k: 'unidad', nombre: 'unidad', factor: 1, precio: Number(c.precio_unidad) });
+    if (!out.some(x => x.k === 'unidad') && uni > 0 && base > 0 && factorEmp > 1) out.push({ k: 'unidad', nombre: 'unidad', factor: 1, precio: round2(base / factorEmp) });
+    if (!out.some(x => x.k === 'paquete') && paq > 0 && base > 0 && factorEmp > 1) out.push({ k: 'paquete', nombre: 'paquete', factor: uni || 1, precio: round2(base / factorEmp * (uni || 1)) });
+    return out.filter(x => x.precio > 0).sort((a, b) => b.factor - a.factor);
+  }
+  function presTxt(c, n) {
+    if (n.k === 'empaque') return cap(c.empaque || 'unidad') + (n.factor > 1 ? ' de ' + n.factor.toLocaleString('es-DO') : '');
+    if (n.k === 'paquete') return 'Paquete' + (n.factor > 1 ? ' de ' + n.factor.toLocaleString('es-DO') : '');
+    return 'Unidad';
+  }
+  function pintarCatalogo() {
+    const q = norm($('#buscar').value);
+    const rows = catalogo.filter(c => !q || norm(c.nombre).includes(q));
+    $('#lista').innerHTML = rows.map(c => {
+      const ns = nivelesDe(c);
+      if (!ns.length) return '';
+      return `<div class="prod" data-id="${c.id}">
+        <div class="p-main"><div class="p-name">${esc(c.nombre)}</div>
+          <div class="p-sub">${c.disponible ? '<span class="ok">Disponible</span>' : '<span class="agotado">Agotado</span>'}</div></div>
+        <div class="p-bottom">
+          <select data-nivel="${c.id}" aria-label="Presentación">${ns.map((n, i) => `<option value="${i}">${esc(presTxt(c, n))}</option>`).join('')}</select>
+          <span class="p-price" data-precio="${c.id}">${rd(ns[0].precio)}</span>
+          <button class="p-add" data-add="${c.id}" aria-label="Agregar">+</button>
+        </div>
+      </div>`;
+    }).join('') || '<div class="empty">No hay productos que coincidan.</div>';
+  }
+  $('#buscar').addEventListener('input', pintarCatalogo);
+  $('#lista').addEventListener('change', e => {
+    const s = e.target.closest('select[data-nivel]'); if (!s) return;
+    const c = catalogo.find(x => x.id === s.dataset.nivel); if (!c) return;
+    const n = nivelesDe(c)[Number(s.value)];
+    const sp = $(`[data-precio="${c.id}"]`);
+    if (n && sp) sp.textContent = rd(n.precio);
+  });
+  $('#lista').addEventListener('click', e => {
+    const b = e.target.closest('[data-add]'); if (!b) return;
+    const c = catalogo.find(x => x.id === b.dataset.add); if (!c) return;
+    const sel = $(`select[data-nivel="${c.id}"]`);
+    const n = nivelesDe(c)[Number(sel ? sel.value : 0)]; if (!n) return;
+    const key = c.id + '|' + n.k;
+    const ya = carrito.find(x => x.key === key);
+    if (ya) ya.cantidad += 1; else carrito.push({ key, producto_id: c.id, nombre: c.nombre, nivel: presTxt(c, n), k: n.k, precio: n.precio, cantidad: 1 });
+    pintarBarra();
+    toast(c.nombre + ' agregado');
+  });
+
+  function totalCarrito() { return round2(carrito.reduce((s, x) => s + x.precio * x.cantidad, 0)); }
+  function pintarBarra() {
+    const n = carrito.reduce((s, x) => s + x.cantidad, 0);
+    $('#barra').hidden = !n;
+    document.body.classList.toggle('con-barra', !!n);
+    $('#barra-txt').textContent = n ? `${n} producto${n === 1 ? '' : 's'} · ${rd(totalCarrito())}` : '';
+  }
+
+  // ---------- Carrito / cotización ----------
+  $('#ver').addEventListener('click', abrirCarrito);
+  function abrirCarrito() {
+    if (!carrito.length) return;
+    pintarCarrito();
+    $('#d-cart').showModal();
+  }
+  function pintarCarrito() {
+    $('#cart-lines').innerHTML = carrito.map((x, i) => `
+      <div class="linea cart" data-i="${i}">
+        <div class="l-top">
+          <div class="l-main"><div class="l-name">${esc(x.nombre)}</div><div class="l-sub">${esc(x.nivel)} · ${rd(x.precio)} c/u</div></div>
+          <button type="button" class="del" data-quitar="${i}" aria-label="Quitar">×</button>
+        </div>
+        <div class="l-bottom">
+          <div class="qty"><button type="button" data-menos="${i}">−</button><span>${x.cantidad}</span><button type="button" data-mas="${i}">+</button></div>
+          <div class="l-total">${rd(x.precio * x.cantidad)}</div>
+        </div>
+      </div>`).join('');
+    $('#cart-total').textContent = rd(totalCarrito());
+  }
+  $('#cart-lines').addEventListener('click', e => {
+    const m = e.target.closest('[data-mas]'), me = e.target.closest('[data-menos]'), q = e.target.closest('[data-quitar]');
+    if (m) { carrito[+m.dataset.mas].cantidad += 1; pintarCarrito(); pintarBarra(); }
+    else if (me) { const i = +me.dataset.menos; carrito[i].cantidad -= 1; if (carrito[i].cantidad <= 0) carrito.splice(i, 1); pintarCarrito(); pintarBarra(); }
+    else if (q) { carrito.splice(+q.dataset.quitar, 1); pintarCarrito(); pintarBarra(); }
+    if (!carrito.length) { $('#d-cart').close(); }
+  });
+  $('#seguir').addEventListener('click', () => $('#d-cart').close());
+
+  $('#guardar').addEventListener('click', async () => {
+    if (!carrito.length) return toast('Agrega al menos un producto.', true);
+    const nombre = $('#cli-nombre').value.trim();
+    if (!nombre) { $('#cli-nombre').focus(); return toast('Escribe el nombre del cliente.', true); }
+    const btn = $('#guardar');
+    btn.disabled = true; btn.textContent = 'Guardando…';
+    const items = carrito.map(x => ({ producto_id: x.producto_id, nombre: x.nombre, nivel: x.nivel, precio: x.precio, cantidad: x.cantidad, total: round2(x.precio * x.cantidad) }));
+    const { error } = await sb.from('cotizaciones_ext').insert({
+      vendedor: perfil.nombre || '',
+      cliente_nombre: nombre,
+      cliente_telefono: $('#cli-tel').value.trim() || null,
+      items, total: totalCarrito(),
+      notas: $('#notas').value.trim() || null,
+    });
+    btn.disabled = false; btn.textContent = 'Guardar';
+    if (error) return toast('No se pudo guardar: ' + error.message, true);
+    carrito = []; pintarBarra();
+    $('#cli-nombre').value = ''; $('#cli-tel').value = ''; $('#notas').value = '';
+    $('#d-cart').close();
+    toast('Cotización guardada');
+    await cargarCots();
+    cambiarTab('mis');
+  });
+
+  // ---------- Mis cotizaciones ----------
+  async function cargarCots() {
+    const { data, error } = await sb.from('cotizaciones_ext').select('*').order('creado', { ascending: false }).limit(100);
+    if (error) { $('#lista-cot').innerHTML = '<div class="empty">No se pudieron cargar tus cotizaciones: ' + esc(error.message) + '</div>'; return; }
+    cots = data || [];
+    pintarCots();
+  }
+  function pintarCots() {
+    $('#lista-cot').innerHTML = cots.map(c => {
+      const n = (c.items || []).reduce((s, x) => s + (Number(x.cantidad) || 0), 0);
+      return `<button class="cot" data-cot="${c.id}"><div class="c-main"><div class="c-t">${esc(c.cliente_nombre)}</div>
+        <div class="c-s">${fechaTxt(c.fecha || c.creado)} · ${n} artículo${n === 1 ? '' : 's'}${c.vendedor ? ' · ' + esc(c.vendedor) : ''}</div></div>
+        <div class="c-a">${rd(c.total)}</div></button>`;
+    }).join('') || '<div class="empty">Todavía no has hecho cotizaciones.</div>';
+  }
+  $('#lista-cot').addEventListener('click', e => {
+    const b = e.target.closest('[data-cot]'); if (!b) return;
+    const c = cots.find(x => x.id === b.dataset.cot); if (!c) return;
+    cotAbierta = c;
+    $('#cot-title').textContent = 'Cotización · ' + c.cliente_nombre;
+    $('#cot-body').innerHTML = `
+      <div class="hint" style="margin-bottom:8px">${fechaTxt(c.fecha || c.creado)}${c.vendedor ? ' · ' + esc(c.vendedor) : ''}${c.cliente_telefono ? ' · ' + esc(c.cliente_telefono) : ''}</div>
+      ${(c.items || []).map(i => `<div class="linea"><div class="l-main"><div class="l-name">${esc(i.nombre)}</div><div class="l-sub">${esc(i.nivel)} · ${i.cantidad} × ${rd(i.precio)}</div></div><div class="l-total">${rd(i.total)}</div></div>`).join('')}
+      <div class="total"><span>Total</span><span>${rd(c.total)}</span></div>
+      ${c.notas ? `<p class="hint">${esc(c.notas)}</p>` : ''}`;
+    $('#d-cot').showModal();
+  });
+  function textoWa(c) {
+    return `*Cotización Súrteme*\nCliente: ${c.cliente_nombre}\n\n` +
+      (c.items || []).map(i => `• ${i.cantidad} × ${i.nombre} (${i.nivel}) — ${rd(i.total)}`).join('\n') +
+      `\n\n*Total: ${rd(c.total)}*\nVálida por 7 días.`;
+  }
+  $('#cot-wa').addEventListener('click', () => {
+    if (!cotAbierta) return;
+    const tel = String(cotAbierta.cliente_telefono || '').replace(/\D/g, '');
+    const num = !tel ? '' : (tel.length === 10 ? '1' + tel : tel);
+    window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(textoWa(cotAbierta)), '_blank');
+  });
+  $('#cot-print').addEventListener('click', () => window.print());
+
+  // ---------- Tabs / cierre ----------
+  function cambiarTab(tab) {
+    $$('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    $('#t-cat').hidden = tab !== 'cat';
+    $('#t-mis').hidden = tab !== 'mis';
+    if (tab === 'mis') cargarCots();
+  }
+  $$('.tabs button').forEach(b => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
+  $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+})();
+</script>
+</body>
+</html>
