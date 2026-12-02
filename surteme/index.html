@@ -453,6 +453,7 @@
     <div class="wrap">
       <nav class="tabs" role="tablist">
         <button role="tab" data-tab="ventas" aria-selected="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(0,0) scale(1.0000)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12,13 m-8,0 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0" stroke="currentColor" stroke-width="2"/><path d="M12,9 V13 L15,15" stroke="currentColor" stroke-width="2"/><path d="M10,2.5 H14" stroke="currentColor" stroke-width="2"/><path d="M12,9 V13 L15,15" stroke="#FFC72C" stroke-width="2"/></g></svg><span>Ventas</span></button>
+        <button role="tab" data-tab="pedidos" aria-selected="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5,7 H14 V16 H2.5 Z" stroke="currentColor" stroke-width="2"/><path d="M14,10 H18 L21,12.8 V16 H14" stroke="currentColor" stroke-width="2"/><path d="M7,16 m-2.2,0 a2.2,2.2 0 1 0 4.4,0 a2.2,2.2 0 1 0 -4.4,0" stroke="#FFC72C" stroke-width="2"/><path d="M18,16 m-2.2,0 a2.2,2.2 0 1 0 4.4,0 a2.2,2.2 0 1 0 -4.4,0" stroke="#FFC72C" stroke-width="2"/><path d="M5,7 V5 H12 V7" stroke="currentColor" stroke-width="2"/></g></svg><span>Pedidos</span></button>
         <button role="tab" data-tab="calc" aria-selected="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(0,0) scale(1.0000)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5,7.5 H19.5 V11 H15.5 Z" fill="#FFC72C" stroke="none"/><path d="M6,6 H18 A3,3 0 0 1 21,9 V16 A3,3 0 0 1 18,19 H6 A3,3 0 0 1 3,16 V9 A3,3 0 0 1 6,6 Z" stroke="currentColor" stroke-width="2"/><path d="M14,6 V19" stroke="currentColor" stroke-width="2"/><path d="M14,12.5 H21" stroke="currentColor" stroke-width="2"/></g></svg><span>Calcular</span></button>
         <button role="tab" data-tab="clientes" aria-selected="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(0,0) scale(1.0000)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9,4 H17 V11 H9 Z" fill="#FFC72C" stroke="none"/><path d="M2,15 H6 L11,17 H17 A1.8,1.8 0 0 0 17,13.5 H12" stroke="currentColor" stroke-width="2"/><path d="M6,20 H2" stroke="currentColor" stroke-width="2"/><path d="M9,4 H17 V11 H9 Z" stroke="currentColor" stroke-width="2"/></g></svg><span>Clientes</span></button>
         <button role="tab" data-tab="cotiz" aria-selected="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(0,0) scale(1.0000)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7,4 H17 A4,4 0 0 1 21,8 V13 A4,4 0 0 1 17,17 H11 L7,21 V17 A4,4 0 0 1 3,13 V8 A4,4 0 0 1 7,4 Z" stroke="currentColor" stroke-width="2"/><path d="M8,9 H16" stroke="currentColor" stroke-width="2"/><path d="M8,12.5 H13" stroke="currentColor" stroke-width="2"/><path d="M15,12.5 H16" stroke="#FFC72C" stroke-width="2"/></g></svg><span>Cotizar</span></button>
@@ -535,6 +536,24 @@
       <div class="filters"><select id="vh-mes"></select></div>
       <div class="totals" id="vh-mes-tot"></div>
       <div class="list" id="l-dias"></div>
+    </section>
+
+    <!-- Pedidos (facturas programadas para entregar) -->
+    <section id="t-pedidos" hidden>
+      <div class="section-head">
+        <h2>Pedidos</h2>
+        <div class="spacer"></div>
+      </div>
+      <div class="card">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn small" id="ped-hoy" type="button">Hoy</button>
+          <input type="date" id="ped-fecha" style="max-width:170px">
+          <button class="btn small" id="ped-pend" type="button">Ver todos los pendientes</button>
+        </div>
+        <div id="ped-resumen" class="hint" style="margin:10px 0 0"></div>
+      </div>
+      <div id="ped-aviso" class="card" style="margin-top:12px;display:none;border-color:var(--warn);background:var(--warn-soft)"></div>
+      <div class="list" id="l-pedidos" style="margin-top:12px"></div>
     </section>
 
     <!-- Clientes -->
@@ -1180,6 +1199,16 @@
 
       <label class="check"><input type="checkbox" name="itbis"> Agregar ITBIS (18%)</label>
       <div class="doc-sums" id="dd-sums"></div>
+      <div id="dd-entrega-box" style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)" hidden>
+        <label class="check" style="margin:0"><input type="checkbox" name="entrega"> <span><b>Programar entrega</b> — enviar a Pedidos</span></label>
+        <div id="dd-entrega-det" hidden style="margin-top:10px">
+          <div class="grid">
+            <label class="field"><span>Fecha de entrega</span><input name="entrega_fecha" type="date"></label>
+            <label class="field full"><span>Dirección de entrega</span><input name="entrega_dir" placeholder="La del cliente, o escríbela aquí"></label>
+          </div>
+          <p class="hint" style="margin:0">Ese día aparecerá en <b>Pedidos</b> para entregarla y marcarla.</p>
+        </div>
+      </div>
       <label class="field" style="margin-top:14px"><span>Notas (salen en el documento)</span><textarea name="notas" placeholder="Ej. Precios sujetos a disponibilidad. Entrega gratis en Santiago."></textarea></label>
       <div class="actions">
         <span class="push"></span>
@@ -1187,6 +1216,18 @@
         <button class="btn primary" id="dd-save">Guardar y ver</button>
       </div>
     </form>
+  </div>
+</dialog>
+<dialog id="d-pedido">
+  <div class="dlg-head"><h3 id="dp-title">Pedido</h3><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="dlg-body">
+    <div id="dp-body"></div>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn" id="dp-wa" type="button">WhatsApp</button>
+      <button class="btn" id="dp-ver" type="button">Ver factura</button>
+      <span class="push"></span>
+      <button class="btn primary" id="dp-entregar" type="button">Marcar entregado</button>
+    </div>
   </div>
 </dialog>
 <datalist id="dl-cond"><option value="Contado"><option value="Crédito 15 días"><option value="Crédito 30 días"><option value="50% adelantado, 50% al entregar"></datalist>
@@ -1271,7 +1312,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-11-29a"></script>
+<script src="config.js?v=2026-11-29b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -1305,7 +1346,7 @@
   // ---------- Actualización automática ----------
   // Si hay una versión más nueva publicada, recarga la página para no quedarse con una copia vieja.
   // Se revisa al abrir y cada vez que vuelves a la app (ver «Al volver a la app»).
-  const APP_VERSION = '2026-11-29a';
+  const APP_VERSION = '2026-11-29b';
 
   // ---------- Borradores ----------
   // Lo que se está escribiendo (una venta, una cotización) se guarda en el teléfono: si el navegador
@@ -1381,6 +1422,7 @@
   const sinPartir = s => `<span class="monto">${esc(s)}</span>`;
   const montoHtml = n => sinPartir(fmt(n));
   const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const manana = () => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() + 1); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
   const fdate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const initials = s => String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -1574,13 +1616,14 @@
   $$('nav.tabs button').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
   function openTab(tab) {
     $$('nav.tabs button').forEach(x => { x.setAttribute('aria-selected', x.dataset.tab === tab); if (x.dataset.tab === tab && x.scrollIntoView) x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
-    ['ventas', 'calc', 'clientes', 'cotiz', 'facturas', 'inventario', 'precios', 'suplidores', 'gastos', 'respaldo'].forEach(t => $('#t-' + t).hidden = t !== tab);
+    ['ventas', 'pedidos', 'calc', 'clientes', 'cotiz', 'facturas', 'inventario', 'precios', 'suplidores', 'gastos', 'respaldo'].forEach(t => $('#t-' + t).hidden = t !== tab);
     // Precios se repinta al abrir (en diferido: sus ayudantes se declaran más abajo en el archivo)
     if (tab === 'precios') setTimeout(renderPrecios, 0);
     // Los avisos de borrador se pintan al abrir la pestaña, aunque los datos todavía no hayan cargado
     if (tab === 'ventas') setTimeout(aplicarBorradorVenta, 0);
     if (tab === 'cotiz' || tab === 'facturas') setTimeout(pintarBorradoresDoc, 0);
     if (tab === 'cotiz') setTimeout(cargarCotExt, 0);
+    if (tab === 'pedidos') setTimeout(renderPedidos, 0);
     try { localStorage.setItem('surteme_tab', tab); } catch (e) {}
   }
 
@@ -4439,9 +4482,14 @@ grant select, insert, update, delete on compras to authenticated;`;
   costo numeric,
   notas text,
   estado text not null default 'pendiente',
+  entrega_fecha date, entrega_estado text, entrega_dir text,
   factura_id uuid references facturas(id) on delete set null,
   origen_id uuid references documentos(id) on delete set null
 );
+alter table documentos add column if not exists entrega_fecha date;
+alter table documentos add column if not exists entrega_estado text;
+alter table documentos add column if not exists entrega_dir text;
+create index if not exists documentos_entrega_idx on documentos (entrega_fecha) where entrega_fecha is not null;
 create unique index if not exists documentos_tipo_numero_uq on documentos (tipo, numero) where numero is not null;
 create table if not exists ajustes (
   clave text primary key,
@@ -4558,7 +4606,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
   }
 
   // ----- Editor -----
-  let edDoc = null, edAntes = {}, edItems = [];
+  let edDoc = null, edAntes = {}, edItems = [], entDirAuto = '';
   try { $('#dd-margen').value = localStorage.getItem('surteme_margen') || '25'; } catch (e) { $('#dd-margen').value = '25'; }
   $('#dd-margen').addEventListener('input', () => { try { localStorage.setItem('surteme_margen', $('#dd-margen').value); } catch (e) {} });
 
@@ -4601,6 +4649,18 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     $('#dd-num-label').textContent = cot ? 'No. de cotización' : 'No. de factura';
     $('#dd-validez').hidden = !cot;
     $('#dd-ncf').hidden = cot;
+    const esFact = d.tipo === 'factura';
+    $('#dd-entrega-box').hidden = !esFact;
+    if (esFact) {
+      const c0 = clientes.find(x => x.id === d.cliente_id);
+      entDirAuto = d.entrega_dir || (c0 && c0.direccion) || '';
+      f.elements.entrega.checked = !!d.entrega_fecha;
+      f.elements.entrega_fecha.value = d.entrega_fecha || manana();
+      f.elements.entrega_dir.value = entDirAuto;
+      $('#dd-entrega-det').hidden = !d.entrega_fecha;
+    } else {
+      entDirAuto = '';
+    }
     renderItems();
     $('#d-doc').showModal();
   }
@@ -4657,6 +4717,16 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
       (t.hayCosto ? `<div style="color:var(--muted)"><span>Tu ganancia estimada</span><b style="color:${t.ganancia < 0 ? 'var(--bad)' : 'var(--ok)'}">${montoHtml(t.ganancia)}</b></div>` : '');
   }
   $('#f-doc').elements.itbis.addEventListener('input', updateSums);
+  $('#f-doc').elements.entrega.addEventListener('change', e => {
+    $('#dd-entrega-det').hidden = !e.target.checked;
+    if (e.target.checked && !$('#f-doc').elements.entrega_fecha.value) $('#f-doc').elements.entrega_fecha.value = manana();
+  });
+  $('#f-doc').elements.cliente_id.addEventListener('change', e => {
+    const f = $('#f-doc'), c = clientes.find(x => x.id === e.target.value);
+    if (!c) return;
+    const v = f.elements.entrega_dir.value.trim();
+    if (!v || v === entDirAuto.trim()) { f.elements.entrega_dir.value = c.direccion || ''; entDirAuto = c.direccion || ''; }
+  });
   // ----- Borrador de la cotización / factura -----
   let tBD = 0;
   function guardarBorradorDoc() {
@@ -4814,6 +4884,18 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
       items, itbis: f.elements.itbis.checked, subtotal: t.subtotal, itbis_monto: t.itbisMonto, total: t.total, costo: t.costo,
       notas: f.elements.notas.value.trim() || null,
     };
+    if (data.tipo === 'factura') {
+      if (f.elements.entrega.checked) {
+        const fechaEnt = f.elements.entrega_fecha.value || manana();
+        const resched = edDoc.entrega_estado === 'entregado' && edDoc.entrega_fecha && edDoc.entrega_fecha !== fechaEnt;
+        data.entrega_fecha = fechaEnt;
+        data.entrega_estado = resched ? 'pendiente' : (edDoc.entrega_estado || 'pendiente');
+        data.entrega_dir = f.elements.entrega_dir.value.trim() || null;
+      } else if (edDoc.entrega_fecha) {
+        if (edDoc.entrega_estado === 'entregado' && !confirm('Esta factura ya está marcada como entregada. ¿Quitarla de Pedidos?')) return;
+        data.entrega_fecha = null; data.entrega_estado = null; data.entrega_dir = null;
+      }
+    }
     if (!edDoc.id) { data.estado = edDoc.tipo === 'factura' ? 'emitida' : 'pendiente'; if (edDoc.origen_id) data.origen_id = edDoc.origen_id; }
     // ¿Cambió este dato desde que se abrió el editor? Un documento que ya existía guarda solo lo que cambió: si mientras tanto
     // el otro teléfono le puso una nota (o cambió otra cosa), no se deshace.
@@ -4925,6 +5007,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     const meta = [['Fecha', fechaLarga(d.fecha)]];
     if (cot) meta.push(['Validez', d.validez || '—']);
     if (!cot && d.ncf) meta.push(['NCF', d.ncf]);
+    if (!cot && d.entrega_fecha) meta.push(['Entrega', fechaLarga(d.entrega_fecha)]);
     const items = (d.items || []).map((it, i) => {
       const cant = Number(it.cantidad) || 0, cantTxt = cant.toLocaleString('es-DO', { maximumFractionDigits: 2 });
       return `<tr><td class="n">${i + 1}</td><td class="d"><b>${esc(it.descripcion)}</b>${it.detalle ? `<span>${esc(it.detalle)}</span>` : ''}</td>
@@ -5271,6 +5354,104 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     if (faltan.length) toast('El archivo bajó, pero faltaron: ' + faltan.join(', ') + '. Vuelve a intentarlo.', true);
     else toast('Respaldo descargado. Guárdalo donde no se pierda.');
   }
+  // ---------- Pedidos: facturas con entrega programada ----------
+  var pedFecha = today(), pedVerTodos = false, pedAbierto = null;
+  const pedidosTodos = () => documentos.filter(d => d.tipo === 'factura' && d.entrega_fecha);
+  function renderPedidos() {
+    const el = $('#l-pedidos'); if (!el) return;
+    const inp = $('#ped-fecha');
+    if (inp && document.activeElement !== inp) inp.value = pedFecha;
+    if (inp) inp.disabled = pedVerTodos;
+    const todos = pedidosTodos();
+    const atrasados = todos.filter(d => d.entrega_estado !== 'entregado' && d.entrega_fecha < today());
+    const av = $('#ped-aviso');
+    if (av) {
+      const ver = !pedVerTodos && atrasados.length > 0;
+      av.style.display = ver ? 'block' : 'none';
+      av.innerHTML = ver ? `<div class="section-head" style="margin:0"><div><b>Tienes ${atrasados.length} pedido${atrasados.length === 1 ? '' : 's'} atrasado${atrasados.length === 1 ? '' : 's'}</b><p class="hint" style="margin:3px 0 0">De días anteriores y todavía sin entregar.</p></div><div class="spacer"></div><button class="btn small" id="ped-ver-atras" type="button">Verlos</button></div>` : '';
+    }
+    const lista = (pedVerTodos ? todos.filter(d => d.entrega_estado !== 'entregado') : todos.filter(d => d.entrega_fecha === pedFecha))
+      .sort((a, b) => (a.entrega_estado === 'entregado') - (b.entrega_estado === 'entregado') || (a.entrega_fecha || '').localeCompare(b.entrega_fecha || '') || String(a.cliente_nombre || '').localeCompare(String(b.cliente_nombre || '')));
+    const pend = lista.filter(d => d.entrega_estado !== 'entregado');
+    const ent = lista.filter(d => d.entrega_estado === 'entregado');
+    const futuros = pedVerTodos ? 0 : todos.filter(d => d.entrega_estado !== 'entregado' && d.entrega_fecha > pedFecha).length;
+    const porCobrar = pend.reduce((s, d) => { const f = d.factura_id ? facturas.find(x => x.id === d.factura_id) : null; return s + (f ? saldo(f).falta : 0); }, 0);
+    $('#ped-resumen').innerHTML = lista.length
+      ? `${pend.length} por entregar · ${ent.length} entregado${ent.length === 1 ? '' : 's'}${porCobrar > 0.01 ? ` · <b style="color:var(--bad)">Por cobrar ${montoHtml(porCobrar)}</b>` : ''}`
+      : (pedVerTodos ? 'No tienes pedidos pendientes.' : `No hay pedidos para ${pedFecha === today() ? 'hoy' : fdate(pedFecha)}.${futuros ? ` Tienes ${futuros} programado${futuros === 1 ? '' : 's'} para otros días.` : ''}`);
+    $('#ped-pend').textContent = pedVerTodos ? 'Ver el día' : 'Ver todos los pendientes';
+    const fila = d => {
+      const cli = clientes.find(c => c.id === d.cliente_id);
+      const dir = d.entrega_dir || (cli && cli.direccion) || '';
+      const n = (d.items || []).length;
+      const f = d.factura_id ? facturas.find(x => x.id === d.factura_id) : null;
+      const s = f ? saldo(f) : null;
+      const entregado = d.entrega_estado === 'entregado';
+      const atras = !entregado && d.entrega_fecha < today();
+      const cobrar = s && s.falta > 0.01 ? s.falta : 0;
+      return `<button class="row" data-pedido="${d.id}">
+        <div class="main">
+          <div class="title">${esc(d.cliente_nombre || 'Sin cliente')}</div>
+          <div class="sub">${pedVerTodos || d.entrega_fecha !== pedFecha ? esc(fdate(d.entrega_fecha)) + ' · ' : ''}${esc(dir || 'Sin dirección')} · ${n} producto${n === 1 ? '' : 's'}</div>
+          <span class="badge ${entregado ? 'pagada' : 'pendiente'}">${entregado ? 'Entregado' : atras ? 'Atrasado' : 'Por entregar'}</span>
+          ${cobrar ? `<span class="badge pendiente">Cobrar ${montoHtml(cobrar)}</span>` : ''}
+        </div>
+        <div class="amount">${montoHtml(Number(d.total))}</div></button>`;
+    };
+    el.innerHTML = lista.length ? lista.map(fila).join('') : `<div class="empty" style="padding:18px">${pedVerTodos ? 'Nada pendiente. Todo entregado.' : 'No hay pedidos para este día.<br><span class="hint">Cuando hagas una factura, marca «Programar entrega».</span>'}</div>`;
+    $$('[data-pedido]', el).forEach(b => b.addEventListener('click', () => abrirPedido(b.dataset.pedido)));
+    const va = $('#ped-ver-atras');
+    if (va) va.addEventListener('click', () => { pedVerTodos = true; renderPedidos(); });
+  }
+  function abrirPedido(id) {
+    const d = documentos.find(x => x.id === id); if (!d) return;
+    pedAbierto = id;
+    const cli = clientes.find(c => c.id === d.cliente_id) || {};
+    const f = d.factura_id ? facturas.find(x => x.id === d.factura_id) : null;
+    const s = f ? saldo(f) : null;
+    const entregado = d.entrega_estado === 'entregado';
+    const items = (d.items || []).map(it => `<div class="row" style="cursor:default"><div class="main"><div class="title">${esc(it.descripcion || 'Producto')}</div><div class="sub">${esc((it.cantidad ?? '') + ' ' + (it.unidad || ''))}</div></div><div class="amount">${montoHtml(lineaTotal(it))}</div></div>`).join('');
+    $('#dp-title').textContent = 'Pedido · ' + (d.cliente_nombre || 'Sin cliente');
+    $('#dp-body').innerHTML = `
+      <div class="card" style="margin:0 0 10px">
+        <div class="title" style="font-weight:700">${esc(d.cliente_nombre || 'Sin cliente')}</div>
+        <div class="hint">${esc(cli.telefono ? 'Tel. ' + cli.telefono : 'Sin teléfono')}</div>
+        <div class="hint">Entrega: <b>${fechaLarga(d.entrega_fecha)}</b>${d.entrega_fecha < today() && !entregado ? ' <span class="badge pendiente">Atrasado</span>' : ''}</div>
+        <div class="hint">Dirección: ${esc(d.entrega_dir || cli.direccion || 'Sin dirección')}</div>
+        <div class="hint">Factura ${esc(d.numero || '')}${s ? ' · ' + (s.falta > 0.01 ? '<b style="color:var(--bad)">Por cobrar ' + montoHtml(s.falta) + '</b>' : 'Pagada') : ''}</div>
+      </div>
+      <div class="list">${items || '<div class="empty" style="padding:12px">Sin productos.</div>'}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:1.05rem"><span>Total</span><b>${montoHtml(Number(d.total))}</b></div>`;
+    $('#dp-entregar').textContent = entregado ? 'Deshacer entrega' : 'Marcar entregado';
+    $('#dp-entregar').classList.toggle('primary', !entregado);
+    $('#dp-wa').hidden = !cli.telefono;
+    $('#d-pedido').showModal();
+  }
+  async function marcarPedido(id) {
+    const d = documentos.find(x => x.id === id); if (!d) return;
+    const antes = d.entrega_estado, nuevo = antes === 'entregado' ? 'pendiente' : 'entregado';
+    d.entrega_estado = nuevo;
+    const r = await sb.from('documentos').update({ entrega_estado: nuevo }).eq('id', id);
+    if (r.error) { d.entrega_estado = antes; toast(errText(r.error), true); return; }
+    toast(nuevo === 'entregado' ? 'Pedido entregado.' : 'Pedido devuelto a pendiente.');
+    $('#d-pedido').close();
+    renderPedidos();
+  }
+  $('#ped-fecha').addEventListener('change', e => { pedFecha = e.target.value || today(); pedVerTodos = false; renderPedidos(); });
+  $('#ped-hoy').addEventListener('click', () => { pedFecha = today(); pedVerTodos = false; renderPedidos(); });
+  $('#ped-pend').addEventListener('click', () => { pedVerTodos = !pedVerTodos; renderPedidos(); });
+  $('#dp-entregar').addEventListener('click', () => { if (pedAbierto) marcarPedido(pedAbierto); });
+  $('#dp-ver').addEventListener('click', () => { if (pedAbierto) { $('#d-pedido').close(); openView(pedAbierto); } });
+  $('#dp-wa').addEventListener('click', () => {
+    const d = documentos.find(x => x.id === pedAbierto); if (!d) return;
+    const cli = clientes.find(c => c.id === d.cliente_id) || {};
+    const tel = waNumero(cli.telefono);
+    if (!tel) return toast(cli.telefono ? 'El teléfono del cliente no parece válido. Revísalo en Clientes.' : 'Ese cliente no tiene teléfono guardado.', true);
+    const lineas = (d.items || []).map(it => `• ${it.cantidad || ''} ${it.unidad || ''} ${it.descripcion || ''} — ${fmt(lineaTotal(it))}`.replace(/\s+/g, ' '));
+    const msg = `Hola ${cli.nombre || d.cliente_nombre || ''} 👋, le saluda Surteme. Le confirmo su pedido para el ${fechaLarga(d.entrega_fecha)}:\n${lineas.join('\n')}\n*Total: ${fmt(Number(d.total))}*\nDirección: ${d.entrega_dir || cli.direccion || '—'}\n¡Gracias por preferirnos!`;
+    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+  });
+
   $('#b-respaldo').addEventListener('click', e => conBoton(e.currentTarget, 'Preparando…', respaldar));
   rpPintarUltima();
 })();
