@@ -123,6 +123,7 @@ create table if not exists documentos (
   costo numeric,
   notas text,
   estado text not null default 'pendiente',
+  entrega_fecha date, entrega_estado text, entrega_dir text,
   factura_id uuid references facturas(id) on delete set null,
   origen_id uuid references documentos(id) on delete set null
 );
@@ -161,6 +162,11 @@ grant select, insert, update, delete on ventas to authenticated;
 alter table clientes add column if not exists archivado boolean not null default false;
 -- Que no se repita el número de una cotización o factura
 create unique index if not exists documentos_tipo_numero_uq on documentos (tipo, numero) where numero is not null;
+-- Entrega / pedidos (noviembre 2026)
+alter table documentos add column if not exists entrega_fecha date;
+alter table documentos add column if not exists entrega_estado text;
+alter table documentos add column if not exists entrega_dir text;
+create index if not exists documentos_entrega_idx on documentos (entrega_fecha) where entrega_fecha is not null;
 -- Índices para que siga rápida al crecer
 create index if not exists abonos_factura_id_idx on abonos (factura_id);
 create index if not exists facturas_cliente_id_idx on facturas (cliente_id);
