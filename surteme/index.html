@@ -522,6 +522,11 @@
           </div>
           <label class="field" id="vr-cant-w" hidden><span>Cantidad</span><input name="cantidad" type="number" inputmode="decimal" step="any" min="0" value="1"></label>
           <label class="field" id="vr-nivel-w" hidden><span>¿En qué?</span><select name="nivel"></select></label>
+          <div id="vr-multi-w" hidden style="grid-column:1/-1">
+            <button type="button" class="btn" id="vr-add-linea">+ Agregar este producto a la venta</button>
+            <div id="vr-lineas" style="margin-top:8px"></div>
+            <div class="hint" id="vr-lineas-tot" style="margin:6px 0 0"></div>
+          </div>
           <label class="field"><span>¿Qué vendiste?</span><input name="descripcion" autocomplete="off" placeholder="Escribe el producto y toca uno de la lista"></label>
           <div class="list" id="vr-sug" hidden style="grid-column:1/-1;margin:-4px 0 4px"></div>
           <div class="field full"><span style="display:block;font-size:.88rem;font-weight:600;color:var(--muted);margin-bottom:5px">¿Cómo pagó?</span>
@@ -1328,7 +1333,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-11-29d"></script>
+<script src="config.js?v=2026-11-29e"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -1362,7 +1367,7 @@
   // ---------- Actualización automática ----------
   // Si hay una versión más nueva publicada, recarga la página para no quedarse con una copia vieja.
   // Se revisa al abrir y cada vez que vuelves a la app (ver «Al volver a la app»).
-  const APP_VERSION = '2026-11-29d';
+  const APP_VERSION = '2026-11-29e';
 
   // ---------- Borradores ----------
   // Lo que se está escribiendo (una venta, una cotización) se guarda en el teléfono: si el navegador
@@ -3152,24 +3157,35 @@ grant select, insert, update, delete on ventas to authenticated;`;
     const data = { fecha: today(), monto: num(f.elements.monto.value) || 0, descripcion: f.elements.descripcion.value.trim() || null,
       metodo: vMetodo, costo: Number.isFinite(costo) ? costo : null, cliente_id: f.elements.cliente_id.value || null };
     if (!(data.monto > 0)) return toast('Escribe el monto de la venta.', true);
-    // Si es un producto del inventario, se descuenta lo que se vendió
-    const pid = f.elements.producto_id.value, cant = num(f.elements.cantidad.value), prod = pid && inventario.find(p => p.id === pid);
+    // Varios productos: se descuenta el inventario de cada línea. Un solo producto: como siempre.
+    const lineas = vrLineas.map(l => Object.assign({}, l));
+    const pid = f.elements.producto_id.value, cant = num(f.elements.cantidad.value);
+    const prod = !lineas.length && pid ? inventario.find(p => p.id === pid) : null;
     const base = prod ? round2(cant * nivelDe(prod, f.elements.nivel.value).factor) : 0;  // en el empaque más chico
-    if (prod) {
+    const quiere = {};
+    if (lineas.length) {
+      lineas.forEach(l => { const fac = Number(l.factor) || 1; quiere[l.producto_id] = round2((quiere[l.producto_id] || 0) - l.cantidad * fac); });
+      const faltan = Object.keys(quiere).filter(id => { const p = inventario.find(x => x.id === id); return p && (Number(p.stock) || 0) < -quiere[id]; })
+        .map(id => (inventario.find(x => x.id === id) || {}).nombre).filter(Boolean);
+      if (faltan.length && !confirm('No alcanza el inventario de: ' + faltan.join(', ') + '. ¿Vender igual?')) return;
+    } else if (prod) {
       if (!(cant > 0)) return toast('Escribe cuántos vendiste.', true);
       if ((Number(prod.stock) || 0) < base && !confirm(`Solo quedan ${stockTxt(prod)} de «${prod.nombre}» en el inventario. ¿Vender igual?`)) return;
+      quiere[pid] = -base;
     }
     if (btn.disabled) return;
     btn.disabled = true; btn.textContent = 'Guardando…';
     // Con su id ya hecho: si se pierde la respuesta y se pulsa otra vez con lo mismo, no queda la venta repetida.
     // Si se cambió algo, es otra venta y lleva otro id.
-    const firma = JSON.stringify([data, prod ? pid : null, prod ? base : null]);
+    const firma = lineas.length
+      ? JSON.stringify([data, lineas.map(l => [l.producto_id, l.nivel, l.cantidad, l.precio])])
+      : JSON.stringify([data, prod ? pid : null, prod ? base : null]);
     if (firma !== ventaFirma) { ventaNueva = nuevoId(); ventaFirma = firma; }
     const { error } = await sb.from('ventas').upsert({ id: ventaNueva, ...data });
     if (error) { btn.disabled = false; btn.textContent = 'Registrar venta'; return toast(errText(error), true); }
     let negativos = [];
-    if (prod) {
-      try { negativos = await sincronizarStock(ventaNueva, 'venta', 'Venta rápida', { [pid]: -base }); }
+    if (lineas.length || prod) {
+      try { negativos = await sincronizarStock(ventaNueva, 'venta', 'Venta rápida', quiere); }
       catch (er) {
         btn.disabled = false; btn.textContent = 'Registrar venta';
         await loadVentas();
@@ -3180,6 +3196,7 @@ grant select, insert, update, delete on ventas to authenticated;`;
     ventaFirma = null;
     ['monto', 'descripcion', 'costo'].forEach(k => f.elements[k].value = '');
     f.elements.cliente_id.value = ''; f.elements.producto_id.value = ''; f.elements.cantidad.value = '1'; vrAuto = {}; fillNivelVenta();
+    vrLineas = []; renderLineasVenta();
     $('#vr-cli-q').value = ''; $('#vr-cli-sug').hidden = true; $('#vr-cli-sug').innerHTML = '';
     $('#vr-prod-q').value = ''; $('#vr-prod-sug').hidden = true; $('#vr-prod-sug').innerHTML = '';
     borrarBorradorVenta();
@@ -3317,7 +3334,7 @@ grant select, insert, update, delete on compras to authenticated;`;
   });
 
   let inventario = [], compras = [], invTablaFalta = false, comprasFalta = false, openInvId = null, invNuevo = null, invMovNuevo = null,
-    prodAntes = {}, imModo = null, vrAuto = {}, trasGuardarInv = null;
+    prodAntes = {}, imModo = null, vrAuto = {}, vrLineas = [], trasGuardarInv = null;
   const CAMPOS_INV = ['nombre', 'empaque', 'paquetes', 'unidades', 'costo', 'ganancia', 'precio', 'precio_paquete', 'precio_unidad', 'minimo', 'minimo_nivel', 'unidad', 'notas'];
   const MOTIVO_MOV = { entrada: 'Entró mercancía', ajuste: 'Corrección', venta: 'Venta', factura: 'Factura', compra: 'Compra' };
 
@@ -3657,7 +3674,7 @@ grant select, insert, update, delete on compras to authenticated;`;
   // ----- Venta rápida con un producto del inventario -----
   function fillInvSelect() {
     const f = $('#f-venta-rapida'), sel = f.elements.producto_id, v = sel.value, hay = inventario.length > 0;
-    $('#vr-inv-w').hidden = !hay; $('#vr-cant-w').hidden = !hay;
+    $('#vr-inv-w').hidden = !hay; $('#vr-cant-w').hidden = !hay; $('#vr-multi-w').hidden = !hay;
     ponerOpciones(sel, '<option value="">— Ninguno —</option>' + inventario.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join(''));
     sel.value = inventario.some(p => p.id === v) ? v : '';
     fillNivelVenta();
@@ -3673,6 +3690,7 @@ grant select, insert, update, delete on compras to authenticated;`;
   // Al elegir el producto, el empaque y la cantidad se llenan solos el monto, lo vendido y lo que costó
   // (si están vacíos o los puso esta función)
   function autollenarVenta() {
+    if (vrLineas.length) return;
     const f = $('#f-venta-rapida'), p = inventario.find(x => x.id === f.elements.producto_id.value), c = num(f.elements.cantidad.value);
     if (!p || !(c > 0)) return;
     const k = f.elements.nivel.value, n = nivelDe(p, k), pr = precioDe(p, k), co = costoDe(p, k);
@@ -3684,14 +3702,74 @@ grant select, insert, update, delete on compras to authenticated;`;
   $('#f-venta-rapida').elements.nivel.addEventListener('change', autollenarVenta);
   $('#f-venta-rapida').elements.cantidad.addEventListener('input', autollenarVenta);
 
+  // ----- Varios productos en una misma venta -----
+  // El producto de arriba se agrega a una lista; al guardar se descuenta el inventario de cada uno
+  // y queda una sola venta con el total, el costo y la descripción de todos.
+  function renderLineasVenta() {
+    const el = $('#vr-lineas'); if (!el) return;
+    el.innerHTML = vrLineas.map((l, i) => `<div class="card" data-linea="${i}" style="margin:0 0 8px;padding:10px">
+      <div style="display:flex;gap:8px;align-items:flex-start">
+        <div class="main" style="flex:1"><div class="title" style="font-size:.95rem">${esc(l.nombre)}</div><div class="sub">${esc(cap(l.nivelNombre))}</div></div>
+        <button type="button" class="x" data-del-linea="${i}" aria-label="Quitar">×</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <label class="field" style="flex:1"><span>Cantidad</span><input data-cant="${i}" type="number" inputmode="decimal" step="any" min="0" value="${l.cantidad}"></label>
+        <label class="field" style="flex:1"><span>Precio</span><input data-precio="${i}" type="number" inputmode="decimal" step="any" min="0" value="${l.precio}"></label>
+      </div>
+      <div class="hint" data-tot="${i}" style="text-align:right;margin:4px 0 0">${montoHtml(l.cantidad * l.precio)}</div>
+    </div>`).join('');
+    $$('[data-del-linea]', el).forEach(b => b.addEventListener('click', () => { vrLineas.splice(+b.dataset.delLinea, 1); renderLineasVenta(); }));
+    $$('[data-cant]', el).forEach(inp => inp.addEventListener('input', () => {
+      const i = +inp.dataset.cant, v = num(inp.value);
+      if (v > 0) { vrLineas[i].cantidad = v; const t = $('[data-tot="' + i + '"]', el); if (t) t.innerHTML = montoHtml(v * vrLineas[i].precio); recalcVenta(); }
+    }));
+    $$('[data-precio]', el).forEach(inp => inp.addEventListener('input', () => {
+      const i = +inp.dataset.precio, v = num(inp.value);
+      if (v >= 0) { vrLineas[i].precio = v; const t = $('[data-tot="' + i + '"]', el); if (t) t.innerHTML = montoHtml(vrLineas[i].cantidad * v); recalcVenta(); }
+    }));
+    recalcVenta();
+  }
+  function recalcVenta() {
+    const f = $('#f-venta-rapida'), tot = $('#vr-lineas-tot'); if (!f) return;
+    if (!vrLineas.length) {
+      if (tot) tot.innerHTML = '';
+      ['monto', 'costo', 'descripcion'].forEach(k => { const e = f.elements[k]; if (e && e.value === String(vrAuto[k] ?? '')) { e.value = ''; delete vrAuto[k]; } });
+      return;
+    }
+    const total = round2(vrLineas.reduce((s, l) => s + l.cantidad * l.precio, 0));
+    const costo = round2(vrLineas.reduce((s, l) => s + l.cantidad * l.costo, 0));
+    const desc = vrLineas.map(l => `${cantTxt(l.cantidad)} ${l.nombres ? plural(l.cantidad, l.nombres) : ''} ${l.nombre}`.replace(/\s+/g, ' ')).join(', ');
+    const poner = (k, v) => { const e = f.elements[k]; if (!e) return; if (e.value === '' || e.value === String(vrAuto[k] ?? '')) { e.value = v; vrAuto[k] = v; } };
+    poner('monto', String(total)); poner('costo', String(costo)); poner('descripcion', desc);
+    if (tot) tot.innerHTML = `${vrLineas.length} producto${vrLineas.length === 1 ? '' : 's'} · Total <b>${montoHtml(total)}</b> · Costo ${montoHtml(costo)}`;
+  }
+  function agregarLineaVenta() {
+    const f = $('#f-venta-rapida'), p = inventario.find(x => x.id === f.elements.producto_id.value);
+    if (!p) return toast('Elige un producto del inventario.', true);
+    const cant = num(f.elements.cantidad.value);
+    if (!(cant > 0)) return toast('Escribe cuántos vendiste.', true);
+    const k = f.elements.nivel.value || niveles(p)[0].k, nv = nivelDe(p, k);
+    const base = round2(cant * nv.factor);
+    if ((Number(p.stock) || 0) < base && !confirm(`Solo quedan ${stockTxt(p)} de «${p.nombre}». ¿Agregarlo igual?`)) return;
+    const precio = Number(precioDe(p, k)) || 0, costo = Number(costoDe(p, k)) || 0;
+    const ex = vrLineas.find(l => l.producto_id === p.id && l.nivel === k);
+    if (ex) ex.cantidad = round2(ex.cantidad + cant);
+    else vrLineas.push({ producto_id: p.id, nombre: p.nombre, nivel: k, nivelNombre: nv.nombres[0], nombres: nv.nombres, cantidad: cant, precio, costo, factor: nv.factor });
+    f.elements.producto_id.value = ''; f.elements.cantidad.value = '1'; fillNivelVenta();
+    renderLineasVenta();
+  }
+  $('#vr-add-linea').addEventListener('click', agregarLineaVenta);
+  renderLineasVenta();
+
   // ----- Borrador de la venta rápida -----
   let bvPendiente = leerBorrador(LS_BORRADOR_VENTA), bvTextoPuesto = false, bvAplicado = false, tBV = 0;
   function guardarBorradorVenta() {
     const f = $('#f-venta-rapida'); if (!f) return;
     const d = { monto: f.elements.monto.value, descripcion: f.elements.descripcion.value, costo: f.elements.costo.value,
       cantidad: f.elements.cantidad.value, cliente_id: f.elements.cliente_id.value,
-      producto_id: f.elements.producto_id.value, nivel: f.elements.nivel.value, metodo: vMetodo };
-    const algo = ['monto', 'descripcion', 'costo'].some(k => d[k]) || d.cliente_id || d.producto_id;
+      producto_id: f.elements.producto_id.value, nivel: f.elements.nivel.value, metodo: vMetodo,
+      lineas: vrLineas.map(l => Object.assign({}, l)) };
+    const algo = ['monto', 'descripcion', 'costo'].some(k => d[k]) || d.cliente_id || d.producto_id || d.lineas.length;
     escribirBorrador(LS_BORRADOR_VENTA, algo ? d : null);
     bvPendiente = algo ? leerBorrador(LS_BORRADOR_VENTA) : null;
     if (algo) mostrarBorradorVenta(); else { const el = $('#vr-borrador'); if (el) el.hidden = true; }
@@ -3708,6 +3786,7 @@ grant select, insert, update, delete on compras to authenticated;`;
       ['monto', 'descripcion', 'costo'].forEach(k => f.elements[k].value = '');
       f.elements.cliente_id.value = ''; f.elements.producto_id.value = ''; f.elements.cantidad.value = '1';
       vrAuto = {}; fillNivelVenta(); el.hidden = true; toast('Borrador descartado');
+      vrLineas = []; renderLineasVenta();
       $('#vr-cli-q').value = ''; $('#vr-cli-sug').hidden = true; $('#vr-cli-sug').innerHTML = '';
       $('#vr-prod-q').value = ''; $('#vr-prod-sug').hidden = true; $('#vr-prod-sug').innerHTML = '';
     });
@@ -3715,6 +3794,10 @@ grant select, insert, update, delete on compras to authenticated;`;
   function aplicarBorradorVenta() {
     if (!bvPendiente || bvAplicado) return;
     const f = $('#f-venta-rapida'); if (!f) return;
+    if (Array.isArray(bvPendiente.lineas) && bvPendiente.lineas.length && !vrLineas.length) {
+      vrLineas = bvPendiente.lineas.map(l => Object.assign({}, l));
+      renderLineasVenta();
+    }
     if (!bvTextoPuesto) {
       ['monto', 'descripcion', 'costo', 'cantidad'].forEach(k => {
         const v = bvPendiente[k]; if (v !== undefined && v !== null && v !== '') f.elements[k].value = v;
@@ -3796,8 +3879,9 @@ grant select, insert, update, delete on compras to authenticated;`;
     const f = $('#f-venta-rapida'), p = inventario.find(x => x.id === id); if (!p) return;
     f.elements.producto_id.value = id;
     if (!(num(f.elements.cantidad.value) > 0)) f.elements.cantidad.value = '1';
-    // se limpian los tres para que se llenen con los datos de ESTE producto (si no, quedaría el del anterior)
-    ['descripcion', 'monto', 'costo'].forEach(k => { f.elements[k].value = ''; vrAuto[k] = ''; });
+    // se limpian los tres para que se llenen con los datos de ESTE producto (si no, quedaría el del anterior).
+    // Si ya hay varios productos en la venta, no se tocan: solo se elige el producto para agregarlo.
+    if (!vrLineas.length) ['descripcion', 'monto', 'costo'].forEach(k => { f.elements[k].value = ''; vrAuto[k] = ''; });
     fillNivelVenta();
     autollenarVenta();
     $('#vr-sug').hidden = true;
