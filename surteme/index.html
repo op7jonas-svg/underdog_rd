@@ -859,7 +859,11 @@
     <p class="hint" id="di-espera" hidden style="margin:0 0 14px">Todavía no han cargado tus facturas hechas con el diseño de Surteme. Hasta que carguen, aquí solo puedes cambiar el estado, el archivo y las notas (así la factura que tiene el cliente y la de cobro siguen diciendo lo mismo).</p>
     <form id="f-invoice">
       <div class="grid">
-        <label class="field full"><span>Cliente *</span><select name="cliente_id" required></select></label>
+        <div class="field full"><span>Cliente *</span>
+          <input id="di-cli-q" type="search" placeholder="Buscar cliente por nombre, teléfono o RNC…" autocomplete="off">
+          <div class="list" id="di-cli-sug" hidden style="max-height:240px;overflow:auto"></div>
+          <select name="cliente_id" required></select>
+        </div>
         <label class="field"><span>Número de factura</span><input name="numero" placeholder="Ej. B0100000123"></label>
         <label class="field"><span>Fecha</span><input name="fecha" type="date" required></label>
         <label class="field"><span>Total cobrado (RD$) *</span><input name="monto" type="number" inputmode="decimal" step="any" min="0" required></label>
@@ -1179,7 +1183,11 @@
   <div class="dlg-body">
     <form id="f-doc">
       <div class="grid">
-        <label class="field full"><span>Cliente *</span><select name="cliente_id" required></select></label>
+        <div class="field full"><span>Cliente *</span>
+          <input id="dd-cli-q" type="search" placeholder="Buscar cliente por nombre, teléfono o RNC…" autocomplete="off">
+          <div class="list" id="dd-cli-sug" hidden style="max-height:240px;overflow:auto"></div>
+          <select name="cliente_id" required></select>
+        </div>
         <label class="field"><span id="dd-num-label">No. de cotización</span><input name="numero" required></label>
         <label class="field"><span>Fecha</span><input name="fecha" type="date" required></label>
         <label class="field"><span>Condiciones de pago</span><input name="condiciones" list="dl-cond"></label>
@@ -1312,7 +1320,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-11-29b"></script>
+<script src="config.js?v=2026-11-29c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -1346,7 +1354,7 @@
   // ---------- Actualización automática ----------
   // Si hay una versión más nueva publicada, recarga la página para no quedarse con una copia vieja.
   // Se revisa al abrir y cada vez que vuelves a la app (ver «Al volver a la app»).
-  const APP_VERSION = '2026-11-29b';
+  const APP_VERSION = '2026-11-29c';
 
   // ---------- Borradores ----------
   // Lo que se está escribiendo (una venta, una cotización) se guarda en el teléfono: si el navegador
@@ -1831,6 +1839,27 @@
   // Opciones para elegir cliente: los activos, más el que ya tiene el registro aunque esté archivado (para no perderlo al guardar)
   const opcionesCliente = (vacio, actual) => `<option value="">${vacio}</option>` +
     clientes.filter(c => !archivado(c) || c.id === actual).map(c => `<option value="${c.id}">${esc(c.nombre)}${archivado(c) ? ' (archivado)' : ''}</option>`).join('');
+  // Buscador de cliente en las facturas: escribe y toca el cliente; queda puesto en el desplegable de abajo.
+  function sugerirClientes(input, caja, select) {
+    const pintar = () => {
+      const q = norm(input.value.trim());
+      if (!q) { caja.hidden = true; caja.innerHTML = ''; return; }
+      const lista = activos().filter(c => norm([c.nombre, c.telefono, c.rnc].filter(Boolean).join(' ')).includes(q)).slice(0, 8);
+      caja.hidden = false;
+      caja.innerHTML = lista.length
+        ? lista.map(c => `<button type="button" class="row" data-cli="${c.id}"><div class="main"><div class="title">${esc(c.nombre)}</div><div class="sub">${esc([c.telefono, c.rnc].filter(Boolean).join(' · ') || 'Sin teléfono')}</div></div></button>`).join('')
+        : '<div class="empty" style="padding:10px">No encontrado. Agrégalo en Clientes.</div>';
+      $$('[data-cli]', caja).forEach(b => b.addEventListener('click', () => {
+        select.value = b.dataset.cli;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        input.value = ''; caja.hidden = true; caja.innerHTML = ''; input.blur();
+      }));
+    };
+    input.addEventListener('input', pintar);
+    input.addEventListener('focus', pintar);
+  }
+  sugerirClientes($('#dd-cli-q'), $('#dd-cli-sug'), $('#f-doc').elements.cliente_id);
+  sugerirClientes($('#di-cli-q'), $('#di-cli-sug'), $('#f-invoice').elements.cliente_id);
   ['#s-clientes', '#s-archivados'].forEach(s => $(s).addEventListener('input', renderClientes));
   function renderClientes() {
     const nArch = clientes.length - activos().length, chk = $('#s-archivados');
@@ -2037,6 +2066,7 @@
     facturaNueva = id ? null : nuevoId();
     const f = facturas.find(x => x.id === id) || { fecha: today(), estado: 'pendiente', cliente_id: clienteId || '' };
     const form = $('#f-invoice'); form.reset();
+    $('#di-cli-q').value = ''; $('#di-cli-sug').hidden = true; $('#di-cli-sug').innerHTML = '';
     form.elements.cliente_id.innerHTML = opcionesCliente('— Elige un cliente —', f.cliente_id);
     form.elements.cliente_id.value = f.cliente_id || '';
     form.elements.numero.value = f.numero || '';
@@ -4639,6 +4669,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     edItems = JSON.parse(JSON.stringify(d.items || []));
     if (!edItems.length) edItems.push(blankItem());
     const f = $('#f-doc'); f.reset();
+    $('#dd-cli-q').value = ''; $('#dd-cli-sug').hidden = true; $('#dd-cli-sug').innerHTML = '';
     try { $('#dd-margen').value = localStorage.getItem('surteme_margen') || '25'; } catch (e) { $('#dd-margen').value = '25'; }
     f.elements.cliente_id.innerHTML = opcionesCliente('— Elige un cliente —', d.cliente_id);
     f.elements.cliente_id.value = d.cliente_id || '';
