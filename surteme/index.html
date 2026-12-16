@@ -562,6 +562,7 @@
           <button class="btn small" id="ped-hoy" type="button">Hoy</button>
           <input type="date" id="ped-fecha" style="max-width:170px">
           <button class="btn small" id="ped-pend" type="button">Ver todos los pendientes</button>
+          <button class="btn small" id="ped-ruta" type="button">Ruta óptima</button>
         </div>
         <div id="ped-resumen" class="hint" style="margin:10px 0 0"></div>
       </div>
@@ -845,6 +846,15 @@
         <label class="field full"><span>Correo</span><input name="correo" type="email"></label>
         <label class="field full"><span>Dirección</span><input name="direccion"></label>
         <label class="field full"><span>Zona (para los pedidos)</span><input name="zona" list="dl-zonas" placeholder="Ej. Pueblo Nuevo, Las Antillas"></label>
+        <div class="field full">
+          <span>Ubicación (para la ruta)</span>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn small" id="cli-ubi-btn">Marcar en el mapa</button>
+            <button type="button" class="btn small" id="cli-ubi-ver" hidden>Ver ubicación</button>
+            <span class="hint" id="cli-ubi-info" style="margin:0">Sin ubicación</span>
+          </div>
+          <input type="hidden" name="lat"><input type="hidden" name="lng">
+        </div>
         <label class="field full"><span>Notas</span><textarea name="notas"></textarea></label>
       </div>
       <datalist id="dl-zonas"></datalist>
@@ -1247,11 +1257,39 @@
     <div id="dp-body"></div>
     <div class="actions" style="margin-top:14px">
       <button class="btn" id="dp-wa" type="button">WhatsApp</button>
-      <button class="btn" id="dp-mapa" type="button">Ver mapa</button>
+      <button class="btn" id="dp-mapa" type="button">Ver ubicación</button>
       <button class="btn" id="dp-ver" type="button">Ver factura</button>
       <span class="push"></span>
       <button class="btn primary" id="dp-entregar" type="button">Marcar entregado</button>
     </div>
+  </div>
+</dialog>
+<dialog id="d-mapa" class="wide">
+  <div class="dlg-head"><h3 id="map-title">Marcar ubicación</h3><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="dlg-body">
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <input id="map-q" type="search" placeholder="Buscar dirección…" style="flex:1;min-width:0">
+      <button type="button" class="btn small" id="map-buscar">Buscar</button>
+    </div>
+    <button type="button" class="btn small" id="map-gps" style="margin-bottom:8px">Usar mi ubicación</button>
+    <div id="map" style="height:340px;border-radius:12px;border:1px solid var(--line)"></div>
+    <p class="hint" id="map-coords" style="margin:8px 0 0"></p>
+    <div class="actions" style="margin-top:10px">
+      <button type="button" class="btn" data-close>Cancelar</button>
+      <button type="button" class="btn primary" id="map-ok" style="flex:1">Usar ubicación</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="d-nav">
+  <div class="dlg-head"><h3>Ver ubicación</h3><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="dlg-body">
+    <p class="hint" id="nav-dir" style="margin:0 0 10px"></p>
+    <div class="list">
+      <button type="button" class="row" id="nav-google"><div class="main"><div class="title">Google Maps</div><div class="sub">Abre la app o el navegador</div></div></button>
+      <button type="button" class="row" id="nav-waze"><div class="main"><div class="title">Waze</div><div class="sub">Si lo tienes instalado</div></div></button>
+      <button type="button" class="row" id="nav-apple"><div class="main"><div class="title">Apple Maps</div><div class="sub">iPhone / iPad</div></div></button>
+    </div>
+    <p class="hint" style="margin:10px 0 0">Cada una abre su app si la tienes instalada; si no, abre el mapa en el navegador.</p>
   </div>
 </dialog>
 <datalist id="dl-cond"><option value="Contado"><option value="Crédito 15 días"><option value="Crédito 30 días"><option value="50% adelantado, 50% al entregar"></datalist>
@@ -1319,6 +1357,14 @@
         <label class="field"><span>Teléfono / WhatsApp</span><input name="telefono" type="tel"></label>
         <label class="field"><span>RNC</span><input name="rnc"></label>
         <label class="field full"><span>Dirección</span><input name="direccion"></label>
+        <div class="field full">
+          <span>Ubicación de salida (para las rutas)</span>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn small" id="emp-ubi-btn">Marcar en el mapa</button>
+            <span class="hint" id="emp-ubi-info" style="margin:0">Sin ubicación</span>
+          </div>
+          <input type="hidden" name="lat"><input type="hidden" name="lng">
+        </div>
         <label class="field full"><span>Correo</span><input name="correo" type="email"></label>
         <div class="full"><label class="field"><span>Mensaje al pie</span><input name="gracias" placeholder="¡Gracias por preferirnos!"></label>
           <label class="check" style="margin-top:8px"><input type="checkbox" name="sin_gracias"> No mostrar mensaje al pie</label></div>
@@ -1336,7 +1382,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-11-29g"></script>
+<script src="config.js?v=2026-12-16a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -1370,7 +1416,7 @@
   // ---------- Actualización automática ----------
   // Si hay una versión más nueva publicada, recarga la página para no quedarse con una copia vieja.
   // Se revisa al abrir y cada vez que vuelves a la app (ver «Al volver a la app»).
-  const APP_VERSION = '2026-11-29g';
+  const APP_VERSION = '2026-12-16a';
 
   // ---------- Borradores ----------
   // Lo que se está escribiendo (una venta, una cotización) se guarda en el teléfono: si el navegador
@@ -1893,7 +1939,7 @@
     el.innerHTML = list.map(c => {
       const fs = facturas.filter(f => f.cliente_id === c.id);
       const pend = deudaCliente(c.id);
-      const sub = [c.zona, c.telefono, c.rnc && 'RNC ' + c.rnc, fs.length + (fs.length === 1 ? ' factura' : ' facturas')].filter(Boolean).join(' · ');
+      const sub = [c.lat && c.lng ? '📍' : '', c.zona, c.telefono, c.rnc && 'RNC ' + c.rnc, fs.length + (fs.length === 1 ? ' factura' : ' facturas')].filter(Boolean).join(' · ');
       return `<button class="row" data-id="${c.id}"><div class="avatar">${esc(initials(c.nombre))}</div>
         <div class="main"><div class="title">${esc(c.nombre)}</div><div class="sub">${esc(sub)}</div>
         ${archivado(c) ? '<span class="badge archivado">Archivado</span> ' : ''}${pend > 0 ? `<span class="badge pendiente">Debe ${montoHtml(pend)}</span>` : ''}</div></button>`;
@@ -1936,7 +1982,27 @@
   });
 
   let openClientId = null, clienteNuevo = null, cliAntes = {};
-  const CAMPOS_CLI = ['nombre', 'rnc', 'telefono', 'correo', 'direccion', 'zona', 'notas'];
+  const CAMPOS_CLI = ['nombre', 'rnc', 'telefono', 'correo', 'direccion', 'zona', 'lat', 'lng', 'notas'];
+  function pintarUbiCliente() {
+    const f = $('#f-client'); if (!f) return;
+    const lat = num(f.elements.lat.value), lng = num(f.elements.lng.value);
+    const hay = f.elements.lat.value !== '' && f.elements.lng.value !== '' && Number.isFinite(lat) && Number.isFinite(lng);
+    $('#cli-ubi-info').textContent = hay ? `Ubicación marcada (${lat.toFixed(5)}, ${lng.toFixed(5)})` : 'Sin ubicación';
+    $('#cli-ubi-ver').hidden = !hay;
+  }
+  $('#cli-ubi-btn').addEventListener('click', () => {
+    const f = $('#f-client'), lat = num(f.elements.lat.value), lng = num(f.elements.lng.value);
+    abrirMapa({
+      lat: f.elements.lat.value !== '' ? lat : null, lng: f.elements.lng.value !== '' ? lng : null,
+      direccion: f.elements.direccion.value.trim() || [f.elements.zona.value.trim(), 'Santiago'].filter(Boolean).join(', '),
+      titulo: 'Ubicación del cliente',
+      cb: (la, ln) => { f.elements.lat.value = la.toFixed(6); f.elements.lng.value = ln.toFixed(6); pintarUbiCliente(); }
+    });
+  });
+  $('#cli-ubi-ver').addEventListener('click', () => {
+    const f = $('#f-client'); if (f.elements.lat.value === '' || f.elements.lng.value === '') return;
+    abrirNav(num(f.elements.lat.value), num(f.elements.lng.value), f.elements.nombre.value.trim(), f.elements.direccion.value.trim());
+  });
   function pintarZonas() {
     const dl = $('#dl-zonas'); if (!dl) return;
     const zs = [...new Set(clientes.map(c => (c.zona || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
@@ -1950,6 +2016,7 @@
     const form = $('#f-client'); form.reset();
     CAMPOS_CLI.forEach(k => form.elements[k].value = c[k] || '');
     pintarZonas();
+    pintarUbiCliente();
     cliAntes = leerCampos(form, CAMPOS_CLI);
     $('#dc-title').textContent = id ? c.nombre : 'Nuevo cliente';
     $('#dc-archivado').hidden = !archivado(c);
@@ -5354,6 +5421,21 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
   const GRACIAS = '¡Gracias por preferirnos!';
   const sinGracias = () => { const f = $('#f-empresa'); f.elements.gracias.disabled = f.elements.sin_gracias.checked; };
   $('#f-empresa').elements.sin_gracias.addEventListener('change', sinGracias);
+  function pintarUbiEmpresa() {
+    const f = $('#f-empresa'); if (!f) return;
+    const lat = num(f.elements.lat.value), lng = num(f.elements.lng.value);
+    const hay = f.elements.lat.value !== '' && f.elements.lng.value !== '' && Number.isFinite(lat) && Number.isFinite(lng);
+    $('#emp-ubi-info').textContent = hay ? `Salida marcada (${lat.toFixed(5)}, ${lng.toFixed(5)})` : 'Sin ubicación';
+  }
+  $('#emp-ubi-btn').addEventListener('click', () => {
+    const f = $('#f-empresa'), lat = num(f.elements.lat.value), lng = num(f.elements.lng.value);
+    abrirMapa({
+      lat: f.elements.lat.value !== '' ? lat : null, lng: f.elements.lng.value !== '' ? lng : null,
+      direccion: f.elements.direccion.value.trim() || 'Santiago, República Dominicana',
+      titulo: 'Ubicación de salida',
+      cb: (la, ln) => { f.elements.lat.value = la.toFixed(6); f.elements.lng.value = ln.toFixed(6); pintarUbiEmpresa(); }
+    });
+  });
   $('#b-empresa').addEventListener('click', () => {
     // Sin los datos guardados cargados, la ventana saldría vacía y al guardar borraría el teléfono, el RNC y la dirección
     if (faltaCargar('docs')) return;
@@ -5361,6 +5443,8 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     ['telefono', 'rnc', 'direccion', 'correo', 'condiciones', 'validez', 'notas_cot'].forEach(k => f.elements[k].value = empresa[k] || '');
     f.elements.gracias.value = empresa.gracias || GRACIAS;
     f.elements.sin_gracias.checked = empresa.sin_gracias === true; sinGracias();
+    f.elements.lat.value = empresa.lat ?? ''; f.elements.lng.value = empresa.lng ?? '';
+    pintarUbiEmpresa();
     $('#d-empresa').showModal();
   });
   $('#f-empresa').addEventListener('submit', async e => {
@@ -5369,9 +5453,12 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     ['telefono', 'rnc', 'direccion', 'correo', 'gracias', 'condiciones', 'validez', 'notas_cot'].forEach(k => valor[k] = f.elements[k].value.trim());
     valor.sin_gracias = f.elements.sin_gracias.checked;
     if (!valor.gracias) valor.gracias = valor.sin_gracias ? '' : GRACIAS;
+    valor.lat = f.elements.lat.value !== '' && Number.isFinite(num(f.elements.lat.value)) ? num(f.elements.lat.value) : null;
+    valor.lng = f.elements.lng.value !== '' && Number.isFinite(num(f.elements.lng.value)) ? num(f.elements.lng.value) : null;
     const { error } = await sb.from('ajustes').upsert({ clave: 'empresa', valor, actualizado: new Date().toISOString() });
     if (error) return toast(errText(error), true);
     empresa = valor; $('#d-empresa').close(); toast('Datos guardados');
+    if (!$('#t-pedidos').hidden) renderPedidos();
   });
 
   // ---------- Ventana «Opciones» ----------
@@ -5516,8 +5603,120 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     if (faltan.length) toast('El archivo bajó, pero faltaron: ' + faltan.join(', ') + '. Vuelve a intentarlo.', true);
     else toast('Respaldo descargado. Guárdalo donde no se pierda.');
   }
+  // ---------- Mapa para marcar ubicaciones (Leaflet + OpenStreetMap, sin costo) ----------
+  let leafletP = null, mapaLeaflet = null, mapaPin = null, mapaCb = null, mapaSel = null, mapaTocado = false;
+  function cargarLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (leafletP) return leafletP;
+    if (!document.querySelector('link[data-leaflet]')) {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.leaflet = '1';
+      l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
+    }
+    leafletP = loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+    return leafletP;
+  }
+  const SANTIAGO = { lat: 19.4517, lng: -70.6970 };
+  function pinMapa(lat, lng, zoom) {
+    mapaSel = { lat: Number(lat), lng: Number(lng) };
+    if (mapaPin) mapaPin.setLatLng([mapaSel.lat, mapaSel.lng]);
+    if (mapaLeaflet && zoom) mapaLeaflet.setView([mapaSel.lat, mapaSel.lng], zoom);
+    const t = $('#map-coords'); if (t) t.textContent = `Ubicación: ${mapaSel.lat.toFixed(6)}, ${mapaSel.lng.toFixed(6)}`;
+  }
+  async function geocodificar(q) {
+    if (!q) return null;
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=do&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'es' } });
+      const j = await r.json();
+      if (j && j[0]) return { lat: Number(j[0].lat), lng: Number(j[0].lon) };
+    } catch (e) {}
+    return null;
+  }
+  async function abrirMapa({ lat, lng, direccion, titulo, cb }) {
+    try { await cargarLeaflet(); } catch (e) { return toast('No se pudo cargar el mapa. Revisa el internet.', true); }
+    if (!$('#d-mapa').open) $('#d-mapa').showModal();
+    $('#map-title').textContent = titulo || 'Marcar ubicación';
+    if (!mapaLeaflet) {
+      mapaLeaflet = L.map('map', { zoomControl: true }).setView([SANTIAGO.lat, SANTIAGO.lng], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapaLeaflet);
+      mapaPin = L.marker([SANTIAGO.lat, SANTIAGO.lng], { draggable: true }).addTo(mapaLeaflet);
+      mapaPin.on('dragend', () => { const p = mapaPin.getLatLng(); mapaSel = { lat: p.lat, lng: p.lng }; mapaTocado = true; $('#map-coords').textContent = `Ubicación: ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`; });
+      mapaLeaflet.on('click', e => { mapaPin.setLatLng(e.latlng); mapaSel = { lat: e.latlng.lat, lng: e.latlng.lng }; mapaTocado = true; $('#map-coords').textContent = `Ubicación: ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`; });
+    }
+    mapaCb = cb;
+    $('#map-q').value = direccion || '';
+    const hay = lat !== null && lat !== undefined && lng !== null && lng !== undefined && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+    mapaTocado = hay;
+    if (hay) pinMapa(lat, lng, 16);
+    else {
+      const hayEmp = empresa.lat !== null && empresa.lat !== undefined && empresa.lng !== null && empresa.lng !== undefined && String(empresa.lat) !== '' && String(empresa.lng) !== '' && Number.isFinite(Number(empresa.lat)) && Number.isFinite(Number(empresa.lng));
+      const ini = hayEmp ? { lat: Number(empresa.lat), lng: Number(empresa.lng) } : SANTIAGO;
+      pinMapa(ini.lat, ini.lng, 14);
+      if (direccion) geocodificar(direccion).then(p => { if (p) { pinMapa(p.lat, p.lng, 16); mapaTocado = true; } });
+    }
+    setTimeout(() => { if (mapaLeaflet) mapaLeaflet.invalidateSize(); }, 80);
+  }
+  $('#map-ok').addEventListener('click', () => {
+    if (!mapaSel || !mapaTocado) return toast('Toca el mapa, usa tu ubicación o busca la dirección.', true);
+    const cb = mapaCb; if ($('#d-mapa').open) $('#d-mapa').close(); if (cb) cb(mapaSel.lat, mapaSel.lng);
+  });
+  $('#map-buscar').addEventListener('click', async () => {
+    const q = $('#map-q').value.trim(); if (!q) return;
+    const p = await geocodificar(q);
+    if (p) { pinMapa(p.lat, p.lng, 16); mapaTocado = true; }
+    else toast('No encontré esa dirección. Prueba con la calle y el sector.', true);
+  });
+  $('#map-q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#map-buscar').click(); } });
+  $('#map-gps').addEventListener('click', () => {
+    if (!navigator.geolocation) return toast('Este teléfono no permite usar la ubicación.', true);
+    navigator.geolocation.getCurrentPosition(
+      p => { pinMapa(p.coords.latitude, p.coords.longitude, 17); mapaTocado = true; },
+      () => toast('No se pudo obtener tu ubicación. Revisa el permiso de ubicación del navegador.', true),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  });
+
+  // ---------- Abrir la ubicación en Google Maps, Waze o Apple Maps ----------
+  let navSel = null;
+  function abrirNav(lat, lng, nombre, direccion) {
+    navSel = { lat: Number(lat), lng: Number(lng), nombre: nombre || '', direccion: direccion || '' };
+    $('#nav-dir').textContent = [navSel.nombre, navSel.direccion].filter(Boolean).join(' · ') || 'Ubicación marcada';
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    $('#nav-apple').style.order = ios ? '-1' : '0';
+    if (!$('#d-nav').open) $('#d-nav').showModal();
+  }
+  $('#nav-google').addEventListener('click', () => { if (!navSel) return; window.open(`https://www.google.com/maps/search/?api=1&query=${navSel.lat},${navSel.lng}`, '_blank'); $('#d-nav').close(); });
+  $('#nav-waze').addEventListener('click', () => { if (!navSel) return; window.open(`https://waze.com/ul?ll=${navSel.lat},${navSel.lng}&navigate=yes`, '_blank'); $('#d-nav').close(); });
+  $('#nav-apple').addEventListener('click', () => { if (!navSel) return; window.open(`https://maps.apple.com/?ll=${navSel.lat},${navSel.lng}&q=${encodeURIComponent(navSel.nombre || 'Ubicación')}`, '_blank'); $('#d-nav').close(); });
+
   // ---------- Pedidos: facturas con entrega programada ----------
-  var pedFecha = today(), pedVerTodos = false, pedAbierto = null;
+  var pedFecha = today(), pedVerTodos = false, pedRuta = false, pedAbierto = null;
+  const distKm = (a, b) => {
+    const R = 6371, r = x => x * Math.PI / 180;
+    const dLat = r(Number(b.lat) - Number(a.lat)), dLon = r(Number(b.lng) - Number(a.lng));
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(Number(a.lat))) * Math.cos(r(Number(b.lat))) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  };
+  // Ruta por cercanía: vecino más próximo desde la salida y luego 2-opt (sin regresar). Distancia en línea recta.
+  function ordenarRuta(puntos, inicio) {
+    const rest = puntos.slice(), ruta = [];
+    let cur = inicio;
+    while (rest.length) {
+      let bi = 0, bd = Infinity;
+      rest.forEach((p, i) => { const d = distKm(cur, p); if (d < bd) { bd = d; bi = i; } });
+      const [p] = rest.splice(bi, 1); ruta.push(p); cur = p;
+    }
+    let mejora = true, vueltas = 0;
+    while (mejora && vueltas++ < 40) {
+      mejora = false;
+      for (let i = 0; i < ruta.length - 1; i++) for (let j = i + 1; j < ruta.length; j++) {
+        const a = i === 0 ? inicio : ruta[i - 1], b = ruta[i], c = ruta[j], d = j + 1 < ruta.length ? ruta[j + 1] : null;
+        const antes = distKm(a, b) + (d ? distKm(c, d) : 0);
+        const despues = distKm(a, c) + (d ? distKm(b, d) : 0);
+        if (despues < antes - 0.001) { ruta.splice(i, j - i + 1, ...ruta.slice(i, j + 1).reverse()); mejora = true; }
+      }
+    }
+    return ruta;
+  }
   const pedidosTodos = () => documentos.filter(d => d.tipo === 'factura' && d.entrega_fecha);
   function renderPedidos() {
     const el = $('#l-pedidos'); if (!el) return;
@@ -5560,8 +5759,57 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
         </div>
         <div class="amount">${montoHtml(Number(d.total))}</div></button>`;
     };
+    $('#ped-ruta').textContent = pedRuta ? 'Ver por zona' : 'Ruta óptima';
+    const tieneUbi = d => { const c = clientes.find(x => x.id === d.cliente_id); return !!c && c.lat !== null && c.lat !== undefined && c.lng !== null && c.lng !== undefined && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng)); };
     if (!lista.length) {
       el.innerHTML = `<div class="empty" style="padding:18px">${pedVerTodos ? 'Nada pendiente. Todo entregado.' : 'No hay pedidos para este día.<br><span class="hint">Cuando hagas una factura, marca «Programar entrega».</span>'}</div>`;
+    } else if (pedRuta) {
+      // Ruta por cercanía: salida (tu negocio) → paradas de la más cercana a la siguiente.
+      const con = pend.filter(tieneUbi), sin = pend.filter(d => !tieneUbi(d));
+      const latE = Number(empresa.lat), lngE = Number(empresa.lng);
+      const hayEmp = empresa.lat !== null && empresa.lat !== undefined && empresa.lng !== null && empresa.lng !== undefined && Number.isFinite(latE) && Number.isFinite(lngE);
+      const inicio = hayEmp ? { lat: latE, lng: lngE } : null;
+      let ruta = [], origen = inicio;
+      if (con.length) {
+        if (inicio) ruta = ordenarRuta(con, inicio);
+        else { origen = { lat: Number(con[0].lat), lng: Number(con[0].lng) }; ruta = [con[0], ...ordenarRuta(con.slice(1), origen)]; }
+      }
+      let totalKm = 0, prev = origen;
+      const pasos = ruta.map((d, i) => {
+        const c = clientes.find(x => x.id === d.cliente_id) || {};
+        const p = { lat: Number(c.lat), lng: Number(c.lng) };
+        const km = prev ? distKm(prev, p) : 0;
+        totalKm += km; prev = p;
+        return { d, km, n: i + 1 };
+      });
+      const filaRuta = ({ d, km, n }) => {
+        const cli = clientes.find(c => c.id === d.cliente_id) || {};
+        const dir = d.entrega_dir || cli.direccion || '';
+        const zona = (cli.zona || '').trim();
+        const f = d.factura_id ? facturas.find(x => x.id === d.factura_id) : null;
+        const s = f ? saldo(f) : null;
+        const atras = d.entrega_fecha < today();
+        const cobrar = s && s.falta > 0.01 ? s.falta : 0;
+        return `<button class="row" data-pedido="${d.id}">
+          <div class="avatar" style="background:var(--accent);color:#fff;font-weight:700">${n}</div>
+          <div class="main">
+            <div class="title">${esc(d.cliente_nombre || 'Sin cliente')}</div>
+            <div class="sub">${esc([zona, dir].filter(Boolean).join(' · ') || 'Sin dirección')}</div>
+            <span class="badge pendiente">${atras ? 'Atrasado' : 'Por entregar'}</span>
+            ${cobrar ? `<span class="badge pendiente">Cobrar ${montoHtml(cobrar)}</span>` : ''}
+          </div>
+          <div class="amount">${montoHtml(Number(d.total))}${km ? `<br><span class="sub" style="font-weight:500">+${km.toFixed(1)} km</span>` : ''}</div></button>`;
+      };
+      let html = '';
+      if (!con.length) {
+        html = `<div class="empty" style="padding:14px">Ningún pedido de este día tiene ubicación marcada.<br><span class="hint">En Clientes, abre el cliente y toca «Marcar en el mapa».</span></div>`;
+      } else {
+        html = `<div class="hint" style="margin:0 0 8px">${ruta.length} parada${ruta.length === 1 ? '' : 's'} · ≈ ${totalKm.toFixed(1)} km en línea recta${inicio ? ` · Sale de ${esc(empresa.direccion || 'tu negocio')}` : ' · <button class="btn small" id="ped-ir-empresa" type="button">Marcar salida</button>'}</div>` +
+          `<div class="list">${pasos.map(filaRuta).join('')}</div>`;
+      }
+      if (sin.length) html += `<div style="display:flex;align-items:baseline;gap:8px;margin:16px 0 6px"><b style="font-size:1rem">Sin ubicación</b><span class="hint" style="margin:0">${sin.length}</span></div><div class="list">${sin.map(fila).join('')}</div><p class="hint" style="margin:6px 0 0">Márcala en Clientes para incluir${sin.length === 1 ? 'lo' : 'los'} en la ruta.</p>`;
+      if (ent.length) html += `<p class="hint" style="margin:10px 0 0">${ent.length} entregado${ent.length === 1 ? '' : 's'} no entra${ent.length === 1 ? '' : 'n'} en la ruta.</p>`;
+      el.innerHTML = html;
     } else {
       // Agrupados por zona del cliente: la ruta del día sale por partes.
       const zonaDe = d => { const c = clientes.find(x => x.id === d.cliente_id); return ((c && c.zona) || '').trim() || 'Sin zona'; };
@@ -5578,6 +5826,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
       }).join('');
     }
     $$('[data-pedido]', el).forEach(b => b.addEventListener('click', () => abrirPedido(b.dataset.pedido)));
+    const pe = $('#ped-ir-empresa'); if (pe) pe.addEventListener('click', () => $('#b-empresa').click());
     const va = $('#ped-ver-atras');
     if (va) va.addEventListener('click', () => { pedVerTodos = true; renderPedidos(); });
   }
@@ -5588,6 +5837,8 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     const f = d.factura_id ? facturas.find(x => x.id === d.factura_id) : null;
     const s = f ? saldo(f) : null;
     const entregado = d.entrega_estado === 'entregado';
+    const latU = Number(cli.lat), lngU = Number(cli.lng);
+    const hayUbi = cli.lat !== null && cli.lat !== undefined && cli.lng !== null && cli.lng !== undefined && Number.isFinite(latU) && Number.isFinite(lngU);
     const items = (d.items || []).map(it => `<div class="row" style="cursor:default"><div class="main"><div class="title">${esc(it.descripcion || 'Producto')}</div><div class="sub">${esc((it.cantidad ?? '') + ' ' + (it.unidad || ''))}</div></div><div class="amount">${montoHtml(lineaTotal(it))}</div></div>`).join('');
     $('#dp-title').textContent = 'Pedido · ' + (d.cliente_nombre || 'Sin cliente');
     $('#dp-body').innerHTML = `
@@ -5597,6 +5848,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
         <div class="hint">Entrega: <b>${fechaLarga(d.entrega_fecha)}</b>${d.entrega_fecha < today() && !entregado ? ' <span class="badge pendiente">Atrasado</span>' : ''}</div>
         <div class="hint">Zona: <b>${esc(cli.zona || 'Sin zona')}</b></div>
         <div class="hint">Dirección: ${esc(d.entrega_dir || cli.direccion || 'Sin dirección')}</div>
+        <div class="hint">Ubicación: ${hayUbi ? '<b>marcada</b>' : 'sin marcar'}</div>
         <div class="hint">Factura ${esc(d.numero || '')}${s ? ' · ' + (s.falta > 0.01 ? '<b style="color:var(--bad)">Por cobrar ' + montoHtml(s.falta) + '</b>' : 'Pagada') : ''}</div>
       </div>
       <div class="list">${items || '<div class="empty" style="padding:12px">Sin productos.</div>'}</div>
@@ -5604,7 +5856,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     $('#dp-entregar').textContent = entregado ? 'Deshacer entrega' : 'Marcar entregado';
     $('#dp-entregar').classList.toggle('primary', !entregado);
     $('#dp-wa').hidden = !cli.telefono;
-    $('#dp-mapa').hidden = !(d.entrega_dir || cli.direccion);
+    $('#dp-mapa').hidden = !(hayUbi || d.entrega_dir || cli.direccion);
     $('#d-pedido').showModal();
   }
   async function marcarPedido(id) {
@@ -5620,6 +5872,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
   $('#ped-fecha').addEventListener('change', e => { pedFecha = e.target.value || today(); pedVerTodos = false; renderPedidos(); });
   $('#ped-hoy').addEventListener('click', () => { pedFecha = today(); pedVerTodos = false; renderPedidos(); });
   $('#ped-pend').addEventListener('click', () => { pedVerTodos = !pedVerTodos; renderPedidos(); });
+  $('#ped-ruta').addEventListener('click', () => { pedRuta = !pedRuta; renderPedidos(); });
   $('#dp-entregar').addEventListener('click', () => { if (pedAbierto) marcarPedido(pedAbierto); });
   $('#dp-ver').addEventListener('click', () => { if (pedAbierto) { $('#d-pedido').close(); openView(pedAbierto); } });
   $('#dp-wa').addEventListener('click', () => {
@@ -5635,6 +5888,9 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     const d = documentos.find(x => x.id === pedAbierto); if (!d) return;
     const cli = clientes.find(c => c.id === d.cliente_id) || {};
     const dir = (d.entrega_dir || cli.direccion || '').trim();
+    const lat = Number(cli.lat), lng = Number(cli.lng);
+    const hayUbi = cli.lat !== null && cli.lat !== undefined && cli.lng !== null && cli.lng !== undefined && Number.isFinite(lat) && Number.isFinite(lng);
+    if (hayUbi) return abrirNav(lat, lng, cli.nombre || d.cliente_nombre || '', dir);
     if (!dir) return toast('Ese pedido no tiene dirección.', true);
     let q = dir;
     const zona = (cli.zona || '').trim();

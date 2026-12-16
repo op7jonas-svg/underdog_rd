@@ -10,6 +10,8 @@ create table if not exists clientes (
   correo text,
   direccion text,
   zona text,
+  lat double precision,
+  lng double precision,
   notas text
 );
 
@@ -162,6 +164,8 @@ grant select, insert, update, delete on ventas to authenticated;
 -- Clientes archivados (en vez de borrarlos con todo su historial)
 alter table clientes add column if not exists archivado boolean not null default false;
 alter table clientes add column if not exists zona text;
+alter table clientes add column if not exists lat double precision;
+alter table clientes add column if not exists lng double precision;
 -- Que no se repita el número de una cotización o factura
 create unique index if not exists documentos_tipo_numero_uq on documentos (tipo, numero) where numero is not null;
 -- Entrega / pedidos (noviembre 2026)
