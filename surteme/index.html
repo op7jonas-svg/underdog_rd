@@ -1336,7 +1336,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-11-29f"></script>
+<script src="config.js?v=2026-11-29g"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -1370,7 +1370,7 @@
   // ---------- Actualización automática ----------
   // Si hay una versión más nueva publicada, recarga la página para no quedarse con una copia vieja.
   // Se revisa al abrir y cada vez que vuelves a la app (ver «Al volver a la app»).
-  const APP_VERSION = '2026-11-29f';
+  const APP_VERSION = '2026-11-29g';
 
   // ---------- Borradores ----------
   // Lo que se está escribiendo (una venta, una cotización) se guarda en el teléfono: si el navegador
@@ -5571,8 +5571,8 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
       el.innerHTML = orden.map(([, g]) => {
         const tot = g.items.reduce((s, d) => s + (Number(d.total) || 0), 0);
         const entN = g.items.filter(d => d.entrega_estado === 'entregado').length;
-        return `<div style="display:flex;align-items:baseline;gap:8px;margin:16px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line)">
-          <b style="font-size:1.05rem">${esc(g.z)}</b>
+        return `<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:16px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line)">
+          <b style="font-size:1.05rem;white-space:nowrap">${esc(g.z)}</b>
           <span class="hint" style="margin:0">${g.items.length} pedido${g.items.length === 1 ? '' : 's'}${entN ? ` · ${entN} entregado${entN === 1 ? '' : 's'}` : ''} · ${montoHtml(tot)}</span>
         </div><div class="list">${g.items.map(fila).join('')}</div>`;
       }).join('');
