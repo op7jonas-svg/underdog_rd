@@ -844,8 +844,10 @@
         <label class="field"><span>Teléfono</span><input name="telefono" type="tel"></label>
         <label class="field full"><span>Correo</span><input name="correo" type="email"></label>
         <label class="field full"><span>Dirección</span><input name="direccion"></label>
+        <label class="field full"><span>Zona (para los pedidos)</span><input name="zona" list="dl-zonas" placeholder="Ej. Pueblo Nuevo, Las Antillas"></label>
         <label class="field full"><span>Notas</span><textarea name="notas"></textarea></label>
       </div>
+      <datalist id="dl-zonas"></datalist>
       <div class="actions">
         <button type="button" class="btn danger" id="dc-delete">Borrar</button>
         <span class="push"></span>
@@ -1245,6 +1247,7 @@
     <div id="dp-body"></div>
     <div class="actions" style="margin-top:14px">
       <button class="btn" id="dp-wa" type="button">WhatsApp</button>
+      <button class="btn" id="dp-mapa" type="button">Ver mapa</button>
       <button class="btn" id="dp-ver" type="button">Ver factura</button>
       <span class="push"></span>
       <button class="btn primary" id="dp-entregar" type="button">Marcar entregado</button>
@@ -1333,7 +1336,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-11-29e"></script>
+<script src="config.js?v=2026-11-29f"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -1367,7 +1370,7 @@
   // ---------- Actualización automática ----------
   // Si hay una versión más nueva publicada, recarga la página para no quedarse con una copia vieja.
   // Se revisa al abrir y cada vez que vuelves a la app (ver «Al volver a la app»).
-  const APP_VERSION = '2026-11-29e';
+  const APP_VERSION = '2026-11-29f';
 
   // ---------- Borradores ----------
   // Lo que se está escribiendo (una venta, una cotización) se guarda en el teléfono: si el navegador
@@ -1857,10 +1860,10 @@
     const pintar = () => {
       const q = norm(input.value.trim());
       if (!q) { caja.hidden = true; caja.innerHTML = ''; return; }
-      const lista = activos().filter(c => norm([c.nombre, c.telefono, c.rnc].filter(Boolean).join(' ')).includes(q)).slice(0, 8);
+      const lista = activos().filter(c => norm([c.nombre, c.telefono, c.rnc, c.zona].filter(Boolean).join(' ')).includes(q)).slice(0, 8);
       caja.hidden = false;
       caja.innerHTML = lista.length
-        ? lista.map(c => `<button type="button" class="row" data-cli="${c.id}"><div class="main"><div class="title">${esc(c.nombre)}</div><div class="sub">${esc([c.telefono, c.rnc].filter(Boolean).join(' · ') || 'Sin teléfono')}</div></div></button>`).join('')
+        ? lista.map(c => `<button type="button" class="row" data-cli="${c.id}"><div class="main"><div class="title">${esc(c.nombre)}</div><div class="sub">${esc([c.zona, c.telefono].filter(Boolean).join(' · ') || 'Sin teléfono')}</div></div></button>`).join('')
         : '<div class="empty" style="padding:10px">No encontrado. Agrégalo en Clientes.</div>';
       $$('[data-cli]', caja).forEach(b => b.addEventListener('click', () => {
         select.value = b.dataset.cli;
@@ -1882,7 +1885,7 @@
     $('#t-archivados').textContent = `Ver archivados (${nArch})`;
     const q = norm($('#s-clientes').value);
     const base = clientes.filter(c => archivado(c) === chk.checked);
-    const list = base.filter(c => !q || norm([c.nombre, c.telefono, c.rnc, c.correo].join(' ')).includes(q));
+    const list = base.filter(c => !q || norm([c.nombre, c.telefono, c.rnc, c.correo, c.zona].join(' ')).includes(q));
     const el = $('#l-clientes');
     if (!clientes.length) { el.innerHTML = '<div class="empty">Aún no hay clientes. Pulsa <b>+ Nuevo cliente</b> para agregar el primero.</div>'; return; }
     if (!base.length) { el.innerHTML = '<div class="empty">Todos tus clientes están archivados. Marca <b>Ver archivados</b> para verlos, o pulsa <b>+ Nuevo cliente</b>.</div>'; return; }
@@ -1890,7 +1893,7 @@
     el.innerHTML = list.map(c => {
       const fs = facturas.filter(f => f.cliente_id === c.id);
       const pend = deudaCliente(c.id);
-      const sub = [c.telefono, c.rnc && 'RNC ' + c.rnc, fs.length + (fs.length === 1 ? ' factura' : ' facturas')].filter(Boolean).join(' · ');
+      const sub = [c.zona, c.telefono, c.rnc && 'RNC ' + c.rnc, fs.length + (fs.length === 1 ? ' factura' : ' facturas')].filter(Boolean).join(' · ');
       return `<button class="row" data-id="${c.id}"><div class="avatar">${esc(initials(c.nombre))}</div>
         <div class="main"><div class="title">${esc(c.nombre)}</div><div class="sub">${esc(sub)}</div>
         ${archivado(c) ? '<span class="badge archivado">Archivado</span> ' : ''}${pend > 0 ? `<span class="badge pendiente">Debe ${montoHtml(pend)}</span>` : ''}</div></button>`;
@@ -1933,7 +1936,12 @@
   });
 
   let openClientId = null, clienteNuevo = null, cliAntes = {};
-  const CAMPOS_CLI = ['nombre', 'rnc', 'telefono', 'correo', 'direccion', 'notas'];
+  const CAMPOS_CLI = ['nombre', 'rnc', 'telefono', 'correo', 'direccion', 'zona', 'notas'];
+  function pintarZonas() {
+    const dl = $('#dl-zonas'); if (!dl) return;
+    const zs = [...new Set(clientes.map(c => (c.zona || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+    dl.innerHTML = zs.map(z => `<option value="${esc(z)}"></option>`).join('');
+  }
   $('#b-new-client').addEventListener('click', () => { if (!faltaCargar('base')) openClient(null); });
   function openClient(id) {
     openClientId = id;
@@ -1941,6 +1949,7 @@
     const c = clientes.find(x => x.id === id) || {};
     const form = $('#f-client'); form.reset();
     CAMPOS_CLI.forEach(k => form.elements[k].value = c[k] || '');
+    pintarZonas();
     cliAntes = leerCampos(form, CAMPOS_CLI);
     $('#dc-title').textContent = id ? c.nombre : 'Nuevo cliente';
     $('#dc-archivado').hidden = !archivado(c);
@@ -5551,7 +5560,23 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
         </div>
         <div class="amount">${montoHtml(Number(d.total))}</div></button>`;
     };
-    el.innerHTML = lista.length ? lista.map(fila).join('') : `<div class="empty" style="padding:18px">${pedVerTodos ? 'Nada pendiente. Todo entregado.' : 'No hay pedidos para este día.<br><span class="hint">Cuando hagas una factura, marca «Programar entrega».</span>'}</div>`;
+    if (!lista.length) {
+      el.innerHTML = `<div class="empty" style="padding:18px">${pedVerTodos ? 'Nada pendiente. Todo entregado.' : 'No hay pedidos para este día.<br><span class="hint">Cuando hagas una factura, marca «Programar entrega».</span>'}</div>`;
+    } else {
+      // Agrupados por zona del cliente: la ruta del día sale por partes.
+      const zonaDe = d => { const c = clientes.find(x => x.id === d.cliente_id); return ((c && c.zona) || '').trim() || 'Sin zona'; };
+      const grupos = new Map();
+      lista.forEach(d => { const z = zonaDe(d), k = norm(z); if (!grupos.has(k)) grupos.set(k, { z, items: [] }); grupos.get(k).items.push(d); });
+      const orden = [...grupos.entries()].sort(([ka, a], [kb, b]) => (ka === 'sin zona') - (kb === 'sin zona') || b.items.length - a.items.length || a.z.localeCompare(b.z, 'es'));
+      el.innerHTML = orden.map(([, g]) => {
+        const tot = g.items.reduce((s, d) => s + (Number(d.total) || 0), 0);
+        const entN = g.items.filter(d => d.entrega_estado === 'entregado').length;
+        return `<div style="display:flex;align-items:baseline;gap:8px;margin:16px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line)">
+          <b style="font-size:1.05rem">${esc(g.z)}</b>
+          <span class="hint" style="margin:0">${g.items.length} pedido${g.items.length === 1 ? '' : 's'}${entN ? ` · ${entN} entregado${entN === 1 ? '' : 's'}` : ''} · ${montoHtml(tot)}</span>
+        </div><div class="list">${g.items.map(fila).join('')}</div>`;
+      }).join('');
+    }
     $$('[data-pedido]', el).forEach(b => b.addEventListener('click', () => abrirPedido(b.dataset.pedido)));
     const va = $('#ped-ver-atras');
     if (va) va.addEventListener('click', () => { pedVerTodos = true; renderPedidos(); });
@@ -5570,6 +5595,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
         <div class="title" style="font-weight:700">${esc(d.cliente_nombre || 'Sin cliente')}</div>
         <div class="hint">${esc(cli.telefono ? 'Tel. ' + cli.telefono : 'Sin teléfono')}</div>
         <div class="hint">Entrega: <b>${fechaLarga(d.entrega_fecha)}</b>${d.entrega_fecha < today() && !entregado ? ' <span class="badge pendiente">Atrasado</span>' : ''}</div>
+        <div class="hint">Zona: <b>${esc(cli.zona || 'Sin zona')}</b></div>
         <div class="hint">Dirección: ${esc(d.entrega_dir || cli.direccion || 'Sin dirección')}</div>
         <div class="hint">Factura ${esc(d.numero || '')}${s ? ' · ' + (s.falta > 0.01 ? '<b style="color:var(--bad)">Por cobrar ' + montoHtml(s.falta) + '</b>' : 'Pagada') : ''}</div>
       </div>
@@ -5578,6 +5604,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     $('#dp-entregar').textContent = entregado ? 'Deshacer entrega' : 'Marcar entregado';
     $('#dp-entregar').classList.toggle('primary', !entregado);
     $('#dp-wa').hidden = !cli.telefono;
+    $('#dp-mapa').hidden = !(d.entrega_dir || cli.direccion);
     $('#d-pedido').showModal();
   }
   async function marcarPedido(id) {
@@ -5603,6 +5630,18 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     const lineas = (d.items || []).map(it => `• ${it.cantidad || ''} ${it.unidad || ''} ${it.descripcion || ''} — ${fmt(lineaTotal(it))}`.replace(/\s+/g, ' '));
     const msg = `Hola ${cli.nombre || d.cliente_nombre || ''} 👋, le saluda Surteme. Le confirmo su pedido para el ${fechaLarga(d.entrega_fecha)}:\n${lineas.join('\n')}\n*Total: ${fmt(Number(d.total))}*\nDirección: ${d.entrega_dir || cli.direccion || '—'}\n¡Gracias por preferirnos!`;
     window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+  });
+  $('#dp-mapa').addEventListener('click', () => {
+    const d = documentos.find(x => x.id === pedAbierto); if (!d) return;
+    const cli = clientes.find(c => c.id === d.cliente_id) || {};
+    const dir = (d.entrega_dir || cli.direccion || '').trim();
+    if (!dir) return toast('Ese pedido no tiene dirección.', true);
+    let q = dir;
+    const zona = (cli.zona || '').trim();
+    if (zona && !norm(q).includes(norm(zona))) q += ', ' + zona;
+    const fuera = /(moca|la vega|tamboril|navarrete|bison[oó]|esperanza|licey|san jos[eé] de las matas|j[aá]nico)/i;
+    if (!/santiago|rep[uú]blica dominicana/i.test(q) && !fuera.test(q)) q += ', Santiago, República Dominicana';
+    window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank');
   });
 
   $('#b-respaldo').addEventListener('click', e => conBoton(e.currentTarget, 'Preparando…', respaldar));
