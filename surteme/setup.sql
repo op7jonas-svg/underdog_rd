@@ -9,6 +9,7 @@ create table if not exists clientes (
   telefono text,
   correo text,
   direccion text,
+  zona text,
   notas text
 );
 
@@ -160,6 +161,7 @@ grant select, insert, update, delete on ventas to authenticated;
 -- ===== Arreglos (octubre 2026) =====
 -- Clientes archivados (en vez de borrarlos con todo su historial)
 alter table clientes add column if not exists archivado boolean not null default false;
+alter table clientes add column if not exists zona text;
 -- Que no se repita el número de una cotización o factura
 create unique index if not exists documentos_tipo_numero_uq on documentos (tipo, numero) where numero is not null;
 -- Entrega / pedidos (noviembre 2026)
