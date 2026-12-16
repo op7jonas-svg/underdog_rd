@@ -1382,7 +1382,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-12-16a"></script>
+<script src="config.js?v=2026-12-16b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -1416,7 +1416,7 @@
   // ---------- Actualización automática ----------
   // Si hay una versión más nueva publicada, recarga la página para no quedarse con una copia vieja.
   // Se revisa al abrir y cada vez que vuelves a la app (ver «Al volver a la app»).
-  const APP_VERSION = '2026-12-16a';
+  const APP_VERSION = '2026-12-16b';
 
   // ---------- Borradores ----------
   // Lo que se está escribiendo (una venta, una cotización) se guarda en el teléfono: si el navegador
@@ -4738,6 +4738,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
   });
 
   let documentos = [], empresa = {}, docTablaFalta = false;
+  let RUTAS = {};
   const TIPO = { cotizacion: 'Cotización', factura: 'Factura' };
   const COT_ESTADO = { pendiente: 'Pendiente', aceptada: 'Aceptada', rechazada: 'Rechazada' };
   const rd = n => 'RD$ ' + (Number(n) || 0).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4759,6 +4760,8 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     empresa = ((a.data || []).find(x => x.clave === 'empresa') || {}).valor || {};
     const margGuardados = (a.data || []).find(x => x.clave === 'margenes');
     MARGENES = (margGuardados && margGuardados.valor && typeof margGuardados.valor === 'object' && !Array.isArray(margGuardados.valor)) ? margGuardados.valor : {};
+    const rutasGuardadas = (a.data || []).find(x => x.clave === 'rutas');
+    RUTAS = (rutasGuardadas && rutasGuardadas.valor && typeof rutasGuardadas.valor === 'object' && !Array.isArray(rutasGuardadas.valor)) ? rutasGuardadas.valor : {};
     try { renderPrecios(); } catch (e) {}
     const opGuardadas = (a.data || []).find(x => x.clave === 'opciones');
     OPC = (opGuardadas && opGuardadas.valor && typeof opGuardadas.valor === 'object' && !Array.isArray(opGuardadas.valor)) ? opGuardadas.valor : {};
@@ -5690,6 +5693,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
 
   // ---------- Pedidos: facturas con entrega programada ----------
   var pedFecha = today(), pedVerTodos = false, pedRuta = false, pedAbierto = null;
+  let rutaMostrada = [];
   const distKm = (a, b) => {
     const R = 6371, r = x => x * Math.PI / 180;
     const dLat = r(Number(b.lat) - Number(a.lat)), dLon = r(Number(b.lng) - Number(a.lng));
@@ -5769,11 +5773,23 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
       const latE = Number(empresa.lat), lngE = Number(empresa.lng);
       const hayEmp = empresa.lat !== null && empresa.lat !== undefined && empresa.lng !== null && empresa.lng !== undefined && Number.isFinite(latE) && Number.isFinite(lngE);
       const inicio = hayEmp ? { lat: latE, lng: lngE } : null;
+      // Si hay un orden manual guardado para este día se respeta; lo nuevo se agrega por cercanía.
+      const guardadas = (!pedVerTodos && Array.isArray(RUTAS[pedFecha])) ? RUTAS[pedFecha].filter(id => con.some(d => d.id === id)) : [];
       let ruta = [], origen = inicio;
       if (con.length) {
-        if (inicio) ruta = ordenarRuta(con, inicio);
+        if (guardadas.length) {
+          const by = new Map(con.map(d => [d.id, d]));
+          const fijas = guardadas.map(id => by.get(id)).filter(Boolean);
+          const sobra = con.filter(d => !guardadas.includes(d.id));
+          const ult = fijas[fijas.length - 1];
+          const cUlt = ult ? clientes.find(c => c.id === ult.cliente_id) || {} : null;
+          const cur = cUlt && Number.isFinite(Number(cUlt.lat)) ? { lat: Number(cUlt.lat), lng: Number(cUlt.lng) } : (inicio || { lat: Number(con[0].lat), lng: Number(con[0].lng) });
+          ruta = [...fijas, ...ordenarRuta(sobra, cur)];
+        } else if (inicio) ruta = ordenarRuta(con, inicio);
         else { origen = { lat: Number(con[0].lat), lng: Number(con[0].lng) }; ruta = [con[0], ...ordenarRuta(con.slice(1), origen)]; }
       }
+      rutaMostrada = ruta.map(d => d.id);
+      const hayManual = guardadas.length > 0;
       let totalKm = 0, prev = origen;
       const pasos = ruta.map((d, i) => {
         const c = clientes.find(x => x.id === d.cliente_id) || {};
@@ -5782,7 +5798,7 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
         totalKm += km; prev = p;
         return { d, km, n: i + 1 };
       });
-      const filaRuta = ({ d, km, n }) => {
+      const filaRuta = ({ d, km, n }, idx, total) => {
         const cli = clientes.find(c => c.id === d.cliente_id) || {};
         const dir = d.entrega_dir || cli.direccion || '';
         const zona = (cli.zona || '').trim();
@@ -5790,22 +5806,31 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
         const s = f ? saldo(f) : null;
         const atras = d.entrega_fecha < today();
         const cobrar = s && s.falta > 0.01 ? s.falta : 0;
-        return `<button class="row" data-pedido="${d.id}">
-          <div class="avatar" style="background:var(--accent);color:#fff;font-weight:700">${n}</div>
-          <div class="main">
-            <div class="title">${esc(d.cliente_nombre || 'Sin cliente')}</div>
-            <div class="sub">${esc([zona, dir].filter(Boolean).join(' · ') || 'Sin dirección')}</div>
-            <span class="badge pendiente">${atras ? 'Atrasado' : 'Por entregar'}</span>
-            ${cobrar ? `<span class="badge pendiente">Cobrar ${montoHtml(cobrar)}</span>` : ''}
+        return `<div class="row" style="cursor:default;align-items:center">
+          <button type="button" data-pedido="${d.id}" style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left">
+            <div class="avatar" style="background:var(--accent);color:#fff;font-weight:700">${n}</div>
+            <div class="main">
+              <div class="title">${esc(d.cliente_nombre || 'Sin cliente')}</div>
+              <div class="sub">${esc([zona, dir].filter(Boolean).join(' · ') || 'Sin dirección')}</div>
+              <span class="badge pendiente">${atras ? 'Atrasado' : 'Por entregar'}</span>
+              ${cobrar ? `<span class="badge pendiente">Cobrar ${montoHtml(cobrar)}</span>` : ''}
+            </div>
+          </button>
+          <div class="amount" style="margin-left:6px">
+            ${montoHtml(Number(d.total))}${km ? `<br><span class="sub" style="font-weight:500">+${km.toFixed(1)} km</span>` : ''}
+            ${!pedVerTodos ? `<div style="display:flex;gap:4px;justify-content:flex-end;margin-top:5px">
+              <button type="button" class="btn small" data-subir="${d.id}" ${idx === 0 ? 'disabled' : ''} style="padding:2px 6px;min-height:28px" aria-label="Subir parada">↑</button>
+              <button type="button" class="btn small" data-bajar="${d.id}" ${idx === total - 1 ? 'disabled' : ''} style="padding:2px 6px;min-height:28px" aria-label="Bajar parada">↓</button>
+            </div>` : ''}
           </div>
-          <div class="amount">${montoHtml(Number(d.total))}${km ? `<br><span class="sub" style="font-weight:500">+${km.toFixed(1)} km</span>` : ''}</div></button>`;
+        </div>`;
       };
       let html = '';
       if (!con.length) {
         html = `<div class="empty" style="padding:14px">Ningún pedido de este día tiene ubicación marcada.<br><span class="hint">En Clientes, abre el cliente y toca «Marcar en el mapa».</span></div>`;
       } else {
-        html = `<div class="hint" style="margin:0 0 8px">${ruta.length} parada${ruta.length === 1 ? '' : 's'} · ≈ ${totalKm.toFixed(1)} km en línea recta${inicio ? ` · Sale de ${esc(empresa.direccion || 'tu negocio')}` : ' · <button class="btn small" id="ped-ir-empresa" type="button">Marcar salida</button>'}</div>` +
-          `<div class="list">${pasos.map(filaRuta).join('')}</div>`;
+        html = `<div class="hint" style="margin:0 0 8px">${ruta.length} parada${ruta.length === 1 ? '' : 's'} · ≈ ${totalKm.toFixed(1)} km en línea recta${inicio ? ` · Sale de ${esc(empresa.direccion || 'tu negocio')}` : ' · <button class="btn small" id="ped-ir-empresa" type="button">Marcar salida</button>'}${hayManual ? ' · Orden manual <button class="btn small" id="ped-ruta-auto" type="button">Restablecer</button>' : ''}</div>` +
+          `<div class="list">${pasos.map((p, i, arr) => filaRuta(p, i, arr.length)).join('')}</div>`;
       }
       if (sin.length) html += `<div style="display:flex;align-items:baseline;gap:8px;margin:16px 0 6px"><b style="font-size:1rem">Sin ubicación</b><span class="hint" style="margin:0">${sin.length}</span></div><div class="list">${sin.map(fila).join('')}</div><p class="hint" style="margin:6px 0 0">Márcala en Clientes para incluir${sin.length === 1 ? 'lo' : 'los'} en la ruta.</p>`;
       if (ent.length) html += `<p class="hint" style="margin:10px 0 0">${ent.length} entregado${ent.length === 1 ? '' : 's'} no entra${ent.length === 1 ? '' : 'n'} en la ruta.</p>`;
@@ -5826,7 +5851,10 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
       }).join('');
     }
     $$('[data-pedido]', el).forEach(b => b.addEventListener('click', () => abrirPedido(b.dataset.pedido)));
+    $$('[data-subir]', el).forEach(b => b.addEventListener('click', () => moverParada(b.dataset.subir, -1)));
+    $$('[data-bajar]', el).forEach(b => b.addEventListener('click', () => moverParada(b.dataset.bajar, 1)));
     const pe = $('#ped-ir-empresa'); if (pe) pe.addEventListener('click', () => $('#b-empresa').click());
+    const ra = $('#ped-ruta-auto'); if (ra) ra.addEventListener('click', restablecerRuta);
     const va = $('#ped-ver-atras');
     if (va) va.addEventListener('click', () => { pedVerTodos = true; renderPedidos(); });
   }
@@ -5868,6 +5896,25 @@ grant select, insert, update, delete on documentos, ajustes to authenticated;`;
     toast(nuevo === 'entregado' ? 'Pedido entregado.' : 'Pedido devuelto a pendiente.');
     $('#d-pedido').close();
     renderPedidos();
+  }
+  // Orden manual de la ruta del día: se guarda en ajustes.clave = 'rutas' (por fecha).
+  async function moverParada(id, dir) {
+    const arr = rutaMostrada.slice();
+    const i = arr.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= arr.length) return;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    rutaMostrada = arr;
+    RUTAS[pedFecha] = arr;
+    renderPedidos();
+    const { error } = await sb.from('ajustes').upsert({ clave: 'rutas', valor: RUTAS, actualizado: new Date().toISOString() });
+    if (error) toast(errText(error), true);
+  }
+  async function restablecerRuta() {
+    delete RUTAS[pedFecha];
+    rutaMostrada = [];
+    renderPedidos();
+    const { error } = await sb.from('ajustes').upsert({ clave: 'rutas', valor: RUTAS, actualizado: new Date().toISOString() });
+    if (error) toast(errText(error), true);
   }
   $('#ped-fecha').addEventListener('change', e => { pedFecha = e.target.value || today(); pedVerTodos = false; renderPedidos(); });
   $('#ped-hoy').addEventListener('click', () => { pedFecha = today(); pedVerTodos = false; renderPedidos(); });
