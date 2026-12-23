@@ -1382,7 +1382,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2026-12-16b"></script>
+<script src="config.js?v=2026-12-23a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
@@ -1416,7 +1416,7 @@
   // ---------- Actualización automática ----------
   // Si hay una versión más nueva publicada, recarga la página para no quedarse con una copia vieja.
   // Se revisa al abrir y cada vez que vuelves a la app (ver «Al volver a la app»).
-  const APP_VERSION = '2026-12-16b';
+  const APP_VERSION = '2026-12-23a';
 
   // ---------- Borradores ----------
   // Lo que se está escribiendo (una venta, una cotización) se guarda en el teléfono: si el navegador
@@ -1902,19 +1902,32 @@
   const opcionesCliente = (vacio, actual) => `<option value="">${vacio}</option>` +
     clientes.filter(c => !archivado(c) || c.id === actual).map(c => `<option value="${c.id}">${esc(c.nombre)}${archivado(c) ? ' (archivado)' : ''}</option>`).join('');
   // Buscador de cliente en las facturas: escribe y toca el cliente; queda puesto en el desplegable de abajo.
+  // Si el cliente no está en la lista, desde aquí mismo se crea y queda elegido en el documento.
+  let cliPendiente = null;
+  $('#d-client').addEventListener('close', () => { cliPendiente = null; });
   function sugerirClientes(input, caja, select) {
     const pintar = () => {
       const q = norm(input.value.trim());
       if (!q) { caja.hidden = true; caja.innerHTML = ''; return; }
       const lista = activos().filter(c => norm([c.nombre, c.telefono, c.rnc, c.zona].filter(Boolean).join(' ')).includes(q)).slice(0, 8);
+      const texto = input.value.trim();
       caja.hidden = false;
-      caja.innerHTML = lista.length
+      caja.innerHTML = (lista.length
         ? lista.map(c => `<button type="button" class="row" data-cli="${c.id}"><div class="main"><div class="title">${esc(c.nombre)}</div><div class="sub">${esc([c.zona, c.telefono].filter(Boolean).join(' · ') || 'Sin teléfono')}</div></div></button>`).join('')
-        : '<div class="empty" style="padding:10px">No encontrado. Agrégalo en Clientes.</div>';
+        : '<div class="empty" style="padding:10px">No está en tu lista. Créalo aquí mismo.</div>') +
+        `<button type="button" class="row" data-nuevo="1"><div class="main"><div class="title">+ Crear cliente «${esc(texto)}»</div><div class="sub">Se guarda en tu lista y queda elegido aquí</div></div></button>`;
       $$('[data-cli]', caja).forEach(b => b.addEventListener('click', () => {
         select.value = b.dataset.cli;
         select.dispatchEvent(new Event('change', { bubbles: true }));
         input.value = ''; caja.hidden = true; caja.innerHTML = ''; input.blur();
+      }));
+      $$('[data-nuevo]', caja).forEach(b => b.addEventListener('click', () => {
+        cliPendiente = { select, input };
+        caja.hidden = true; caja.innerHTML = '';
+        openClient(null);
+        const fc = $('#f-client');
+        if (!fc.elements.nombre.value.trim()) fc.elements.nombre.value = texto;
+        fc.elements.nombre.focus();
       }));
     };
     input.addEventListener('input', pintar);
@@ -2057,7 +2070,17 @@
       sucias.delete($('#d-client'));  // ya se guardó: la ventana sigue abierta, pero ya no hay nada que perder
       toast(wasNew ? 'Cliente guardado' : 'Cliente actualizado');
       await load();
-      if (wasNew) openClient(saved.id); else { $('#dc-title').textContent = saved.nombre; }
+      if (cliPendiente) {
+        const p = cliPendiente; cliPendiente = null;
+        if (!clientes.some(c => c.id === saved.id)) clientes.push(saved);
+        const vacio = p.select.options[0] && p.select.options[0].value === '' ? p.select.options[0].textContent : '— Elige un cliente —';
+        p.select.innerHTML = opcionesCliente(vacio, saved.id);
+        p.select.value = saved.id;
+        p.select.dispatchEvent(new Event('change', { bubbles: true }));
+        p.input.value = '';
+        p.input.blur();
+        $('#d-client').close();
+      } else if (wasNew) openClient(saved.id); else { $('#dc-title').textContent = saved.nombre; }
     });
   });
 
